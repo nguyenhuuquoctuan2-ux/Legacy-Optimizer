@@ -1,5 +1,5 @@
 -- ============================================
--- FFlag Injector v2 — by @realz29001
+-- FFlag Injector v3 — by @realz29001
 -- ============================================
 
 local Players           = game:GetService("Players")
@@ -23,7 +23,7 @@ local hasSetFFlag = pcall(function() return setfflag ~= nil end) and setfflag ~=
 local hasGetFFlag = pcall(function() return getfflag ~= nil end) and getfflag ~= nil
 
 -- ============================================
--- SCALE (theo tỉ lệ màn hình)
+-- SCALE
 -- ============================================
 local viewport = workspace.CurrentCamera.ViewportSize
 local scaleFactor = math.clamp(viewport.Y / 900, 0.65, 1.15)
@@ -38,20 +38,23 @@ local function makeCorner(parent, radius)
     return c
 end
 
-local function makeIconBtn(parent, glyph, sizePx, posUDim2, color)
+local function makeIconBtn(parent, glyph, sizePx, posUDim2, color, bgColor)
     local btn = Instance.new("TextButton")
     btn.Size = UDim2.new(0, sizePx, 0, sizePx)
     btn.Position = posUDim2
-    btn.BackgroundTransparency = 1
+    btn.BackgroundColor3 = bgColor or Color3.fromRGB(40,40,40)
+    btn.BackgroundTransparency = bgColor and 0 or 0.4
+    btn.BorderSizePixel = 0
     btn.Text = ""
     btn.AutoButtonColor = false
     btn.Parent = parent
+    makeCorner(btn, 6)
     local lbl = Instance.new("TextLabel")
     lbl.Size = UDim2.new(1, 0, 1, 0)
     lbl.BackgroundTransparency = 1
     lbl.Text = glyph
-    lbl.Font = Enum.Font.Gotham
-    lbl.TextSize = math.floor(sizePx * 0.7)
+    lbl.Font = Enum.Font.GothamBold
+    lbl.TextSize = math.floor(sizePx * 0.55)
     lbl.TextColor3 = color or Color3.fromRGB(255,255,255)
     lbl.TextXAlignment = Enum.TextXAlignment.Center
     lbl.TextYAlignment = Enum.TextYAlignment.Center
@@ -60,35 +63,39 @@ local function makeIconBtn(parent, glyph, sizePx, posUDim2, color)
 end
 
 -- ============================================
--- FF PARSE + SANITIZE
+-- VALIDATE / PARSE / SANITIZE
 -- ============================================
-local DANGEROUS_PREFIXES = {
-    "DELETED", "IDKWHY", "DELETEFFLAG", "DELETEFINT",
-}
-local SKIP_KEY_PATTERNS = {
-    "FStringPartTexturePackTable", "FStringTerrainMaterialTable",
-}
+local VALID_PREFIXES = {"FFlag", "FInt", "DFFlag", "DFInt", "FString", "DFString", "FLog"}
+
+local function isValidFFlagKey(k)
+    if type(k) ~= "string" or k == "" then return false end
+    for _, p in ipairs(VALID_PREFIXES) do
+        if k:sub(1, #p) == p and #k > #p then return true end
+    end
+    return false
+end
+
+local DANGEROUS_PREFIXES = {"DELETED", "IDKWHY", "DELETEFFLAG", "DELETEFINT"}
+local SKIP_PATTERNS = {"FStringPartTexturePackTable", "FStringTerrainMaterialTable"}
 
 local function isDangerousKey(k)
     for _, p in ipairs(DANGEROUS_PREFIXES) do
         if k:sub(1, #p) == p then return true end
     end
-    for _, p in ipairs(SKIP_KEY_PATTERNS) do
-        if k:find(p) then return true end
+    for _, p in ipairs(SKIP_PATTERNS) do
+        if k:find(p, 1, true) then return true end
     end
     return false
 end
 
--- Giá trị an toàn: clamp số lớn
 local function sanitizeValue(k, v)
-    -- FPS scheduler: không bao giờ > 9999 (gây overflow/crash)
     if k:find("TaskSchedulerTargetFps") or k:find("MaxFramerate") or
        k:find("RenderFRMTargetFps") or k:find("FRMMinimumFps") or
        k:find("FRMMaximumFps") or k:find("RobloxGuiFpsCap") then
         local n = tonumber(v)
         if n and n > 9999 then return "9999" end
+        if n and n < 1 then return "1" end
     end
-    -- Các INT khác: clamp > 2147483647
     if k:sub(1, 1) == "F" or k:sub(1, 2) == "DF" then
         local n = tonumber(v)
         if n and n > 2147483647 then return "2147483647" end
@@ -97,85 +104,130 @@ local function sanitizeValue(k, v)
     return v
 end
 
+-- Parse trả về (table, errorMessage, warningsList)
 local function parseInput(input, safeMode)
-    if not input or input == "" then return nil, "Empty input" end
+    if not input or input == "" then return nil, "Input is empty", {} end
+    local warnings = {}
 
-    -- JSON first
-    local ok, decoded = pcall(function()
-        return HttpService:JSONDecode(input)
-    end)
-    if ok and type(decoded) == "table" then
+    -- Thử JSON
+    local trimmed = input:gsub("^%s+", ""):gsub("%s+$", "")
+    if trimmed:sub(1, 1) == "{" then
+        local ok, decoded = pcall(function()
+            return HttpService:JSONDecode(trimmed)
+        end)
+        if not ok then
+            return nil, "Invalid JSON format — check braces/quotes", {}
+        end
+        if type(decoded) ~= "table" then
+            return nil, "JSON root must be an object { }", {}
+        end
+
         local result = {}
+        local invalidCount = 0
+        local firstInvalid = nil
         for k, v in pairs(decoded) do
             local key = tostring(k)
-            if not (safeMode and isDangerousKey(key)) then
+            if not isValidFFlagKey(key) then
+                invalidCount = invalidCount + 1
+                if not firstInvalid then firstInvalid = key end
+            elseif safeMode and isDangerousKey(key) then
+                table.insert(warnings, "Skipped dangerous: " .. key)
+            else
                 local val = tostring(v)
-                if safeMode then val = sanitizeValue(key, val) end
-                result[key] = val
+                if val == "" or val == "nil" then
+                    table.insert(warnings, "Empty value skipped: " .. key)
+                else
+                    if safeMode then val = sanitizeValue(key, val) end
+                    result[key] = val
+                end
             end
         end
-        return result, nil
+        if invalidCount > 0 then
+            table.insert(warnings, invalidCount .. " invalid key(s), first: " .. tostring(firstInvalid))
+        end
+        if next(result) == nil then
+            return nil, "No valid FFlag keys found", warnings
+        end
+        return result, nil, warnings
     end
 
-    -- key = value
+    -- key = value hoặc key: value
     local result = {}
-    local count = 0
+    local badLines = {}
+    local lineNum = 0
     for line in input:gmatch("[^\r\n]+") do
-        line = line:gsub("^%s+", ""):gsub("%s+$", "")
-        if line ~= "" and not line:match("^%-%-") then
-            line = line:gsub(",", ""):gsub("^{", ""):gsub("}$", "")
-            line = line:gsub("^%s+", ""):gsub("%s+$", "")
-
-            local k, v = line:match('^"?(.-)"?%s*[:=]%s*"?(.-)"?$')
-            if k and v then
-                k = k:gsub('^"', ""):gsub('"$', "")
-                v = v:gsub('^"', ""):gsub('"$', "")
-                if k ~= "" and v ~= "" then
-                    if not (safeMode and isDangerousKey(k)) then
-                        if safeMode then v = sanitizeValue(k, v) end
-                        result[k] = v
-                        count = count + 1
-                    end
+        lineNum = lineNum + 1
+        local clean = line:gsub("^%s+", ""):gsub("%s+$", "")
+        if clean ~= "" and not clean:match("^%-%-") and not clean:match("^//") then
+            clean = clean:gsub(",%s*$", ""):gsub('^"', ""):gsub('"$', "")
+            local k, v = clean:match('^"?([^":=]+)"?%s*[:=]%s*"?(.-)"?$')
+            if not k or not v or k == "" or v == "" then
+                table.insert(badLines, lineNum)
+            else
+                k = k:gsub("^%s+", ""):gsub("%s+$", ""):gsub('"', "")
+                v = v:gsub("^%s+", ""):gsub("%s+$", ""):gsub('"', "")
+                if not isValidFFlagKey(k) then
+                    table.insert(badLines, lineNum)
+                elseif safeMode and isDangerousKey(k) then
+                    table.insert(warnings, "Skipped dangerous: " .. k)
+                else
+                    if safeMode then v = sanitizeValue(k, v) end
+                    result[k] = v
                 end
             end
         end
     end
-    if count == 0 then return nil, "No valid flags found" end
-    return result, nil
+
+    if #badLines > 0 then
+        local preview = table.concat(badLines, ", ", 1, math.min(#badLines, 5))
+        if #badLines > 5 then preview = preview .. "..." end
+        return nil, "Invalid format at line(s): " .. preview, warnings
+    end
+    if next(result) == nil then
+        return nil, "No valid FFlag keys found", warnings
+    end
+    return result, nil, warnings
 end
 
+-- Apply + verify thật
+-- Trả về: appliedOk, appliedInactive, appliedUnknown, failedSet
 local function applyFlags(flagsTable)
-    if not hasSetFFlag then
-        return 0, { ["__executor__"] = "no setfflag" }
-    end
-    local ok, failed = 0, {}
+    if not hasSetFFlag then return 0, 0, 0, { ["__executor__"] = "no setfflag" } end
+    local ok, inactive, unknown = 0, 0, 0
+    local failedSet = {}
+
     for k, v in pairs(flagsTable) do
-        local success = pcall(function()
-            setfflag(k, tostring(v))
-        end)
-        if success then
+        local setOk = pcall(function() setfflag(k, tostring(v)) end)
+        if not setOk then
+            failedSet[k] = "setfflag raised error"
+        else
             if hasGetFFlag then
-                local check = pcall(function() return getfflag(k) end)
-                if not check then
-                    failed[k] = "getfflag failed"
+                local readOk, actual = pcall(function() return getfflag(k) end)
+                if not readOk then
+                    unknown = unknown + 1
                 else
-                    ok = ok + 1
+                    -- Normalize so sánh
+                    local a, b = tostring(actual or ""), tostring(v)
+                    -- Roblox đôi khi lưu lowercase/uppercase khác nhau, trim
+                    if a:lower() == b:lower() then
+                        ok = ok + 1
+                    else
+                        inactive = inactive + 1
+                    end
                 end
             else
-                ok = ok + 1
+                unknown = unknown + 1
             end
-        else
-            failed[k] = "setfflag raised error"
         end
     end
-    return ok, failed
+    return ok, inactive, unknown, failedSet
 end
 
 -- ============================================
 -- MAIN GUI
 -- ============================================
 local mainGui = Instance.new("ScreenGui")
-mainGui.Name = "FFlagInjectorV2_" .. tostring(math.random(100000,999999))
+mainGui.Name = "FFlagInjectorV3_" .. tostring(math.random(100000,999999))
 mainGui.ResetOnSpawn = false
 mainGui.IgnoreGuiInset = true
 mainGui.DisplayOrder = 2147483647
@@ -190,12 +242,18 @@ window.BackgroundColor3 = Color3.fromRGB(0,0,0)
 window.BackgroundTransparency = 0.05
 window.BorderSizePixel = 0
 window.Active = true
+window.ClipsDescendants = false
 window.Parent = mainGui
 makeCorner(window, 10)
 
 local windowScale = Instance.new("UIScale")
-windowScale.Scale = scaleFactor
+windowScale.Scale = 1
 windowScale.Parent = window
+-- ANIMATION KHI CHẠY: scale từ 0.85 -> 1
+windowScale.Scale = 0.85 * scaleFactor
+TweenService:Create(windowScale, TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+    Scale = scaleFactor
+}):Play()
 
 local windowStroke = Instance.new("UIStroke")
 windowStroke.Thickness = 1
@@ -222,7 +280,6 @@ titleText.TextColor3 = Color3.fromRGB(255,255,255)
 titleText.TextXAlignment = Enum.TextXAlignment.Left
 titleText.Parent = titleBar
 
--- BETA badge
 local betaBadge = Instance.new("Frame")
 betaBadge.Size = UDim2.new(0, 36, 0, 15)
 betaBadge.Position = UDim2.new(0, 142, 0.5, -7.5)
@@ -240,7 +297,6 @@ betaLabel.TextSize = 9
 betaLabel.TextColor3 = Color3.fromRGB(0,0,0)
 betaLabel.Parent = betaBadge
 
--- Credit (cạnh title)
 local credit = Instance.new("TextLabel")
 credit.Size = UDim2.new(0, 140, 1, 0)
 credit.Position = UDim2.new(0, 184, 0, 0)
@@ -252,9 +308,9 @@ credit.TextColor3 = Color3.fromRGB(140,140,140)
 credit.TextXAlignment = Enum.TextXAlignment.Left
 credit.Parent = titleBar
 
--- Window controls
-local minimizeBtn, minLbl = makeIconBtn(titleBar, "−", 22, UDim2.new(1, -56, 0.5, -11), Color3.fromRGB(200,200,200))
-local closeBtn, closeLbl = makeIconBtn(titleBar, "×", 22, UDim2.new(1, -30, 0.5, -11), Color3.fromRGB(255,255,255))
+-- Nút thu nhỏ + tắt (TO HƠN, CÓ NỀN)
+local minimizeBtn, minLbl = makeIconBtn(titleBar, "–", 24, UDim2.new(1, -60, 0.5, -12), Color3.fromRGB(230,230,230), Color3.fromRGB(30,30,30))
+local closeBtn, closeLbl = makeIconBtn(titleBar, "✕", 24, UDim2.new(1, -32, 0.5, -12), Color3.fromRGB(255,255,255), Color3.fromRGB(30,30,30))
 
 -- Divider
 local divider1 = Instance.new("Frame")
@@ -274,17 +330,23 @@ tabsBar.BorderSizePixel = 0
 tabsBar.Parent = window
 makeCorner(tabsBar, 6)
 
+local tabIndicator = Instance.new("Frame")
+tabIndicator.Size = UDim2.new(0.5, -4, 1, -4)
+tabIndicator.Position = UDim2.new(0, 2, 0, 2)
+tabIndicator.BackgroundColor3 = Color3.fromRGB(45,45,45)
+tabIndicator.BorderSizePixel = 0
+tabIndicator.Parent = tabsBar
+makeCorner(tabIndicator, 4)
+
 local function makeTab(name, xPos, xSize)
     local tab = Instance.new("TextButton")
     tab.Size = UDim2.new(xSize, -2, 1, -4)
     tab.Position = UDim2.new(xPos, 2, 0, 2)
-    tab.BackgroundColor3 = Color3.fromRGB(30,30,30)
     tab.BackgroundTransparency = 1
-    tab.BorderSizePixel = 0
     tab.Text = ""
     tab.AutoButtonColor = false
+    tab.ZIndex = 2
     tab.Parent = tabsBar
-    makeCorner(tab, 4)
     local lbl = Instance.new("TextLabel")
     lbl.Size = UDim2.new(1, 0, 1, 0)
     lbl.BackgroundTransparency = 1
@@ -292,6 +354,7 @@ local function makeTab(name, xPos, xSize)
     lbl.Font = Enum.Font.GothamBold
     lbl.TextSize = 10
     lbl.TextColor3 = Color3.fromRGB(150,150,150)
+    lbl.ZIndex = 2
     lbl.Parent = tab
     return tab, lbl
 end
@@ -350,24 +413,22 @@ inputBox:GetPropertyChangedSignal("Text"):Connect(function()
     inputScroll.CanvasSize = UDim2.new(0, 0, 0, inputBox.AbsoluteSize.Y + 12)
 end)
 
--- Buttons row
 local btnRow = Instance.new("Frame")
 btnRow.Size = UDim2.new(1, 0, 0, 28)
 btnRow.Position = UDim2.new(0, 0, 1, -28)
 btnRow.BackgroundTransparency = 1
 btnRow.Parent = fflagsPage
 
-local function makeButton(text, xPos, xSize, bg, fg)
+local function makeButton(text, xPos, xSize, bg, fg, parent)
     local btn = Instance.new("TextButton")
     btn.Size = UDim2.new(xSize, -4, 1, 0)
     btn.Position = UDim2.new(xPos, 2, 0, 0)
     btn.BackgroundColor3 = bg
-    btn.BackgroundTransparency = 0
     btn.BorderSizePixel = 0
     btn.Text = ""
     btn.AutoButtonColor = false
     btn.ClipsDescendants = true
-    btn.Parent = btnRow
+    btn.Parent = parent or btnRow
     makeCorner(btn, 5)
     local stroke = Instance.new("UIStroke")
     stroke.Thickness = 1
@@ -385,14 +446,8 @@ local function makeButton(text, xPos, xSize, bg, fg)
     return btn, lbl, stroke
 end
 
-local clearBtn, clearLbl, clearStroke = makeButton(
-    "CLEAR", 0, 0.32,
-    Color3.fromRGB(25,25,25), Color3.fromRGB(255,255,255)
-)
-local applyBtn, applyLbl, applyStroke = makeButton(
-    "APPLY FFLAGS", 0.32, 0.68,
-    Color3.fromRGB(255,255,255), Color3.fromRGB(0,0,0)
-)
+local clearBtn, clearLbl = makeButton("CLEAR", 0, 0.32, Color3.fromRGB(25,25,25), Color3.fromRGB(255,255,255))
+local applyBtn, applyLbl = makeButton("APPLY FFLAGS", 0.32, 0.68, Color3.fromRGB(255,255,255), Color3.fromRGB(0,0,0))
 
 -- ====== SETTINGS PAGE ======
 local settingsPage = Instance.new("Frame")
@@ -425,7 +480,6 @@ settingsPadding.PaddingLeft = UDim.new(0, 10)
 settingsPadding.PaddingRight = UDim.new(0, 10)
 settingsPadding.Parent = settingsScroll
 
--- Helper tạo row setting
 local function makeSettingRow(name)
     local row = Instance.new("Frame")
     row.Size = UDim2.new(1, -4, 0, 30)
@@ -446,7 +500,6 @@ local function makeSettingRow(name)
     return row
 end
 
--- Toggle (iPhone style nhỏ)
 local function makeToggle(row, default, onChange)
     local state = default
     local tg = Instance.new("Frame")
@@ -468,7 +521,6 @@ local function makeToggle(row, default, onChange)
     btn.BackgroundTransparency = 1
     btn.Text = ""
     btn.Parent = tg
-
     local function setState(v)
         state = v
         TweenService:Create(tg, TweenInfo.new(0.2), {
@@ -484,7 +536,6 @@ local function makeToggle(row, default, onChange)
     return setState
 end
 
--- Dropdown (chu kỳ qua options)
 local function makeDropdown(row, options, default, onChange)
     local idx = 1
     for i, o in ipairs(options) do if o == default then idx = i; break end end
@@ -516,7 +567,6 @@ local function makeDropdown(row, options, default, onChange)
     arrow.TextSize = 10
     arrow.TextColor3 = Color3.fromRGB(180,180,180)
     arrow.Parent = btn
-
     local function cycle()
         idx = idx + 1
         if idx > #options then idx = 1 end
@@ -527,7 +577,6 @@ local function makeDropdown(row, options, default, onChange)
     return options[idx]
 end
 
--- Input (số/chữ)
 local function makeInput(row, default, onChange)
     local box = Instance.new("TextBox")
     box.Size = UDim2.new(0, 130, 0, 22)
@@ -547,63 +596,40 @@ local function makeInput(row, default, onChange)
     return box
 end
 
--- ===== Settings items =====
-
--- Safe mode
+-- Settings items
 local safeMode = true
 local r1 = makeSettingRow("Safe Mode")
-local safeModeText = Instance.new("TextLabel")
-safeModeText.Size = UDim2.new(0, 130, 1, 0)
-safeModeText.Position = UDim2.new(1, -140, 0, 0)
-safeModeText.BackgroundTransparency = 1
-safeModeText.Text = "clamp dangerous values"
-safeModeText.Font = Enum.Font.Gotham
-safeModeText.TextSize = 9
-safeModeText.TextColor3 = Color3.fromRGB(120,120,120)
-safeModeText.TextXAlignment = Enum.TextXAlignment.Right
-safeModeText.Parent = r1
-local r1toggle = makeToggle(r1, true, function(v) safeMode = v end)
+makeToggle(r1, true, function(v) safeMode = v end)
 
--- Force MSAA
 local msaaValue = "0"
 local r2 = makeSettingRow("Force MSAA samples")
 makeDropdown(r2, {"0","1","2","4"}, "0", function(v) msaaValue = v end)
 
--- Graphics quality
 local gfxValue = "1"
 local r3 = makeSettingRow("Force Graphics Quality")
 makeDropdown(r3, {"1","2","3","4","5","6","7","8","9","10"}, "1", function(v) gfxValue = v end)
 
--- Target FPS
 local targetFps = "9999"
 local r4 = makeSettingRow("Target FPS")
 makeInput(r4, "9999", function(v) targetFps = v end)
 
--- Disable shadows
 local disableShadows = false
 local r5 = makeSettingRow("Disable Shadows")
 makeToggle(r5, false, function(v) disableShadows = v end)
 
--- Disable textures
 local disableTextures = false
 local r6 = makeSettingRow("Disable Textures")
 makeToggle(r6, false, function(v) disableTextures = v end)
 
--- Disable PostFX
 local disablePostFX = false
 local r7 = makeSettingRow("Disable PostFX")
 makeToggle(r7, false, function(v) disablePostFX = v end)
 
--- Font
-local fontValue = "Gotham"
-local r8 = makeSettingRow("UI Font (Roblox system)")
-makeDropdown(r8, {"Gotham","GothamBold","Arial","ArialBold","SourceSans","SourceSansBold","Code","Legacy","Fantasy","Antique"}, "Gotham", function(v) fontValue = v end)
-
--- Apply Settings button
-local r9 = Instance.new("Frame")
-r9.Size = UDim2.new(1, -4, 0, 30)
-r9.BackgroundTransparency = 1
-r9.Parent = settingsScroll
+-- Apply button
+local r8 = Instance.new("Frame")
+r8.Size = UDim2.new(1, -4, 0, 30)
+r8.BackgroundTransparency = 1
+r8.Parent = settingsScroll
 
 local applySetBtn = Instance.new("TextButton")
 applySetBtn.Size = UDim2.new(1, 0, 1, 0)
@@ -611,7 +637,8 @@ applySetBtn.BackgroundColor3 = Color3.fromRGB(255,255,255)
 applySetBtn.BorderSizePixel = 0
 applySetBtn.Text = ""
 applySetBtn.AutoButtonColor = false
-applySetBtn.Parent = r9
+applySetBtn.ClipsDescendants = true
+applySetBtn.Parent = r8
 makeCorner(applySetBtn, 5)
 
 local applySetLbl = Instance.new("TextLabel")
@@ -623,35 +650,45 @@ applySetLbl.TextSize = 11
 applySetLbl.TextColor3 = Color3.fromRGB(0,0,0)
 applySetLbl.Parent = applySetBtn
 
--- ====== TAB LOGIC ======
+-- ====== TAB ANIMATION ======
+local currentTab = 1
 local function setTab(idx)
-    if idx == 1 then
-        fflagsPage.Visible = true
-        settingsPage.Visible = false
-        TweenService:Create(fflagsTab, TweenInfo.new(0.15), {BackgroundColor3 = Color3.fromRGB(45,45,45), BackgroundTransparency = 0}):Play()
-        TweenService:Create(settingsTab, TweenInfo.new(0.15), {BackgroundColor3 = Color3.fromRGB(30,30,30), BackgroundTransparency = 1}):Play()
-        fflagsTabLbl.TextColor3 = Color3.fromRGB(255,255,255)
-        settingsTabLbl.TextColor3 = Color3.fromRGB(150,150,150)
-    else
-        fflagsPage.Visible = false
-        settingsPage.Visible = true
-        TweenService:Create(settingsTab, TweenInfo.new(0.15), {BackgroundColor3 = Color3.fromRGB(45,45,45), BackgroundTransparency = 0}):Play()
-        TweenService:Create(fflagsTab, TweenInfo.new(0.15), {BackgroundColor3 = Color3.fromRGB(30,30,30), BackgroundTransparency = 1}):Play()
-        settingsTabLbl.TextColor3 = Color3.fromRGB(255,255,255)
-        fflagsTabLbl.TextColor3 = Color3.fromRGB(150,150,150)
+    if idx == currentTab then return end
+    currentTab = idx
+
+    -- Slide indicator
+    TweenService:Create(tabIndicator, TweenInfo.new(0.22, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+        Position = idx == 1 and UDim2.new(0, 2, 0, 2) or UDim2.new(0.5, 2, 0, 2)
+    }):Play()
+
+    -- Fade + slide pages
+    local showPage = idx == 1 and fflagsPage or settingsPage
+    local hidePage = idx == 1 and settingsPage or fflagsPage
+
+    if hidePage.Visible then
+        hidePage.Visible = false
     end
+    showPage.Visible = true
+    showPage.Position = UDim2.new(0, 12 + (idx == 1 and -8 or 8), 0, 80)
+    TweenService:Create(showPage, TweenInfo.new(0.22, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+        Position = UDim2.new(0, 12, 0, 80)
+    }):Play()
+
+    fflagsTabLbl.TextColor3 = idx == 1 and Color3.fromRGB(255,255,255) or Color3.fromRGB(150,150,150)
+    settingsTabLbl.TextColor3 = idx == 2 and Color3.fromRGB(255,255,255) or Color3.fromRGB(150,150,150)
 end
 fflagsTab.MouseButton1Click:Connect(function() setTab(1) end)
 settingsTab.MouseButton1Click:Connect(function() setTab(2) end)
 setTab(1)
 
--- ====== TOAST (thay cho log) ======
+-- ====== TOAST ======
 local toastFrame = Instance.new("Frame")
-toastFrame.Size = UDim2.new(0, 160, 0, 28)
-toastFrame.Position = UDim2.new(0.5, -80, 1, 10)
+toastFrame.Size = UDim2.new(0, 200, 0, 30)
+toastFrame.Position = UDim2.new(0.5, -100, 1, 10)
 toastFrame.BackgroundColor3 = Color3.fromRGB(0,0,0)
 toastFrame.BorderSizePixel = 0
 toastFrame.Visible = false
+toastFrame.ZIndex = 100
 toastFrame.Parent = window
 makeCorner(toastFrame, 6)
 
@@ -665,41 +702,49 @@ local toastLbl = Instance.new("TextLabel")
 toastLbl.Size = UDim2.new(1, -16, 1, 0)
 toastLbl.Position = UDim2.new(0, 8, 0, 0)
 toastLbl.BackgroundTransparency = 1
-toastLbl.Text = "fflags applied ✓"
+toastLbl.Text = ""
 toastLbl.Font = Enum.Font.GothamBold
 toastLbl.TextSize = 11
 toastLbl.TextColor3 = Color3.fromRGB(120,220,140)
+toastLbl.TextWrapped = true
+toastLbl.ZIndex = 101
 toastLbl.Parent = toastFrame
 
 local toastTween
+local toastToken = 0
 local function showToast(text, color)
+    toastToken = toastToken + 1
+    local myToken = toastToken
     if toastTween then pcall(function() toastTween:Cancel() end) end
     toastLbl.Text = text
     toastLbl.TextColor3 = color
     toastStroke.Color = color
     toastFrame.Visible = true
-    toastFrame.Position = UDim2.new(0.5, -80, 1, 10)
+    toastFrame.Position = UDim2.new(0.5, -100, 1, 10)
     TweenService:Create(toastFrame, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-        Position = UDim2.new(0.5, -80, 1, -38)
+        Position = UDim2.new(0.5, -100, 1, -40)
     }):Play()
-    task.delay(2, function()
-        if toastFrame.Visible then
-            toastTween = TweenService:Create(toastFrame, TweenInfo.new(0.25), {
-                Position = UDim2.new(0.5, -80, 1, 10)
+    task.delay(2.2, function()
+        if myToken == toastToken and toastFrame.Visible then
+            toastTween = TweenService:Create(toastFrame, TweenInfo.new(0.22), {
+                Position = UDim2.new(0.5, -100, 1, 10)
             })
             toastTween:Play()
             toastTween.Completed:Wait()
-            toastFrame.Visible = false
+            if myToken == toastToken then toastFrame.Visible = false end
         end
     end)
 end
 
--- ====== ANIMATION APPLY ======
-local function pulseButton(btn, lbl)
-    TweenService:Create(btn, TweenInfo.new(0.1), {Size = UDim2.new(btn.Size.X.Scale, btn.Size.X.Offset - 2, btn.Size.Y.Scale, btn.Size.Y.Offset - 2)}):Play()
-    task.delay(0.12, function()
-        TweenService:Create(btn, TweenInfo.new(0.15, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-            Size = UDim2.new(btn.Size.X.Scale, btn.Size.X.Offset + 2, btn.Size.Y.Scale, btn.Size.Y.Offset + 2)
+-- ====== BUTTON ANIMATIONS ======
+local function pulseButton(btn)
+    local tween = TweenService:Create(btn, TweenInfo.new(0.1), {
+        Size = UDim2.new(btn.Size.X.Scale, btn.Size.X.Offset - 3, btn.Size.Y.Scale, btn.Size.Y.Offset - 2)
+    })
+    tween:Play()
+    task.delay(0.1, function()
+        TweenService:Create(btn, TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+            Size = UDim2.new(btn.Size.X.Scale, btn.Size.X.Offset + 3, btn.Size.Y.Scale, btn.Size.Y.Offset + 2)
         }):Play()
     end)
 end
@@ -713,9 +758,9 @@ local function shimmerButton(btn)
     sh.BorderSizePixel = 0
     sh.ZIndex = 5
     sh.Parent = btn
-    local shCorner = Instance.new("UICorner")
-    shCorner.CornerRadius = UDim.new(1,0)
-    shCorner.Parent = sh
+    local c = Instance.new("UICorner")
+    c.CornerRadius = UDim.new(1, 0)
+    c.Parent = sh
     local tw = TweenService:Create(sh, TweenInfo.new(0.6), {
         Position = UDim2.new(1.3, 0, 0, 0)
     })
@@ -723,52 +768,68 @@ local function shimmerButton(btn)
     tw.Completed:Connect(function() sh:Destroy() end)
 end
 
--- Button logic
+-- ====== BUTTON LOGIC ======
 clearBtn.MouseButton1Click:Connect(function()
-    pulseButton(clearBtn, clearLbl)
+    pulseButton(clearBtn)
     inputBox.Text = ""
+    showToast("cleared", Color3.fromRGB(180,180,180))
 end)
 
 applyBtn.MouseButton1Click:Connect(function()
-    pulseButton(applyBtn, applyLbl)
+    pulseButton(applyBtn)
     shimmerButton(applyBtn)
 
     if not hasSetFFlag then
         showToast("setfflag not supported", Color3.fromRGB(255,90,90))
         return
     end
-    local input = inputBox.Text
-    if input == "" then
+    if inputBox.Text == "" then
         showToast("input is empty", Color3.fromRGB(255,90,90))
         return
     end
-    local flags, err = parseInput(input, safeMode)
+
+    local flags, err, warnings = parseInput(inputBox.Text, safeMode)
     if not flags then
         showToast(err or "parse error", Color3.fromRGB(255,90,90))
         return
     end
+
     local count = 0
     for _ in pairs(flags) do count = count + 1 end
-    local ok, failed = applyFlags(flags)
 
-    if failed and next(failed) ~= nil then
+    local ok, inactive, unknown, failedSet = applyFlags(flags)
+
+    -- Kiểm tra kết quả thực tế
+    if failedSet and next(failedSet) ~= nil then
         local first
-        for k in pairs(failed) do first = k; break end
+        for k in pairs(failedSet) do first = k; break end
         showToast("UNSUPPORTED FFLAG: " .. tostring(first), Color3.fromRGB(255,90,90))
+    elseif inactive and inactive > 0 then
+        showToast("INACTIVE: " .. inactive .. "/" .. count .. " not applied (executor blocked)", Color3.fromRGB(255,150,60))
+    elseif unknown and unknown > 0 and ok == 0 then
+        showToast("UNVERIFIED (" .. count .. " set, no getfflag to check)", Color3.fromRGB(255,210,80))
     else
-        showToast("fflags applied ✓ (" .. ok .. ")", Color3.fromRGB(120,220,140))
+        showToast("fflags applied ✓ " .. ok .. "/" .. count, Color3.fromRGB(120,220,140))
+    end
+
+    -- Nếu có warning, log nhẹ sau toast (chỉ dòng đầu)
+    if warnings and #warnings > 0 and not (inactive and inactive > 0) then
+        task.delay(2.4, function()
+            showToast(warnings[1], Color3.fromRGB(255,180,100))
+        end)
     end
 end)
 
 applySetBtn.MouseButton1Click:Connect(function()
-    pulseButton(applySetBtn, applySetLbl)
+    pulseButton(applySetBtn)
     shimmerButton(applySetBtn)
 
-    local setFlags = {}
-
-    if safeMode then
-        -- safe mode chỉ là bật clamp, không set flag riêng
+    if not hasSetFFlag then
+        showToast("setfflag not supported", Color3.fromRGB(255,90,90))
+        return
     end
+
+    local setFlags = {}
     setFlags["FIntDebugForceMSAASamples"] = msaaValue
     setFlags["DFIntDebugFRMQualityLevelOverride"] = gfxValue
     setFlags["FIntDebugFRMOptionalMSAALevelOverride"] = "1"
@@ -780,7 +841,6 @@ applySetBtn.MouseButton1Click:Connect(function()
         setFlags["DFIntTaskSchedulerTargetFps"] = tostring(n)
         setFlags["FIntTaskSchedulerTargetFps"] = tostring(n)
     end
-
     if disableShadows then
         setFlags["FFlagDisableShadows"] = "True"
         setFlags["FIntRenderShadowIntensity"] = "0"
@@ -795,35 +855,39 @@ applySetBtn.MouseButton1Click:Connect(function()
         setFlags["DisablePostFx"] = "True"
     end
 
-    local ok, failed = applyFlags(setFlags)
-    if failed and next(failed) ~= nil then
-        local first
-        for k in pairs(failed) do first = k; break end
-        showToast("UNSUPPORTED: " .. tostring(first), Color3.fromRGB(255,90,90))
+    local ok, inactive, unknown, failedSet = applyFlags(setFlags)
+    if failedSet and next(failedSet) ~= nil then
+        showToast("UNSUPPORTED setting", Color3.fromRGB(255,90,90))
+    elseif inactive and inactive > 0 then
+        showToast("settings INACTIVE: " .. inactive .. " not applied", Color3.fromRGB(255,150,60))
     else
         showToast("settings applied ✓", Color3.fromRGB(120,220,140))
     end
-
-    -- Apply font cho toàn bộ mainGui
-    local fontEnum = Enum.Font[fontValue] or Enum.Font.Gotham
-    for _, obj in ipairs(mainGui:GetDescendants()) do
-        if obj:IsA("TextLabel") or obj:IsA("TextButton") or obj:IsA("TextBox") then
-            pcall(function() obj.Font = fontEnum end)
-        end
-    end
 end)
 
--- ====== DRAG WINDOW ======
-local draggingWin, dragWinStart, winStartPos
-titleBar.InputBegan:Connect(function(i)
-    if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+-- ============================================
+-- DRAG WINDOW (FIXED)
+-- ============================================
+-- Drag bằng titleText và credit — không bị buttons nuốt event
+local draggingWin = false
+local dragWinStart = Vector2.new(0, 0)
+local winStartPos = UDim2.new(0, 0, 0, 0)
+
+local function startDrag(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
         draggingWin = true
-        dragWinStart = i.Position
+        dragWinStart = input.Position
         winStartPos = window.Position
     end
-end)
+end
+
+titleText.InputBegan:Connect(startDrag)
+credit.InputBegan:Connect(startDrag)
+betaBadge.InputBegan:Connect(startDrag)
+divider1.InputBegan:Connect(startDrag)
+
 UserInputService.InputChanged:Connect(function(i)
-    if draggingWin then
+    if draggingWin and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then
         local d = i.Position - dragWinStart
         window.Position = UDim2.new(
             winStartPos.X.Scale, winStartPos.X.Offset + d.X,
@@ -831,16 +895,19 @@ UserInputService.InputChanged:Connect(function(i)
         )
     end
 end)
+
 UserInputService.InputEnded:Connect(function(i)
     if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
         draggingWin = false
     end
 end)
 
--- ====== MINIMIZE (Redz style) ======
+-- ============================================
+-- MINIMIZE (Redz style)
+-- ============================================
 local miniIcon = Instance.new("TextButton")
-miniIcon.Size = UDim2.new(0, 40, 0, 40)
-miniIcon.Position = UDim2.new(1, -56, 1, -56)
+miniIcon.Size = UDim2.new(0, 44, 0, 44)
+miniIcon.Position = UDim2.new(1, -60, 1, -60)
 miniIcon.BackgroundColor3 = Color3.fromRGB(0,0,0)
 miniIcon.BackgroundTransparency = 0.1
 miniIcon.BorderSizePixel = 0
@@ -848,7 +915,7 @@ miniIcon.Text = ""
 miniIcon.AutoButtonColor = false
 miniIcon.Visible = false
 miniIcon.Parent = mainGui
-makeCorner(miniIcon, 20)
+makeCorner(miniIcon, 22)
 
 local miniIconStroke = Instance.new("UIStroke")
 miniIconStroke.Thickness = 1
@@ -861,11 +928,12 @@ miniIconLabel.Size = UDim2.new(1, 0, 1, 0)
 miniIconLabel.BackgroundTransparency = 1
 miniIconLabel.Text = "⚡"
 miniIconLabel.Font = Enum.Font.Gotham
-miniIconLabel.TextSize = 18
+miniIconLabel.TextSize = 20
 miniIconLabel.TextColor3 = Color3.fromRGB(255,255,255)
 miniIconLabel.Parent = miniIcon
 
-local miniMoved, dragMiniStart, miniStartPos
+local miniMoved = false
+local dragMiniStart, miniStartPos
 miniIcon.InputBegan:Connect(function(i)
     if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
         miniMoved = false
@@ -890,11 +958,14 @@ UserInputService.InputEnded:Connect(function(i)
         dragMiniStart = nil
     end
 end)
-
 miniIcon.MouseButton1Click:Connect(function()
     if not miniMoved then
         window.Visible = true
         miniIcon.Visible = false
+        windowScale.Scale = 0.9 * scaleFactor
+        TweenService:Create(windowScale, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+            Scale = scaleFactor
+        }):Play()
     end
 end)
 
@@ -1044,7 +1115,7 @@ counter.InputBegan:Connect(function(i)
     end
 end)
 UserInputService.InputChanged:Connect(function(i)
-    if draggingC then
+    if draggingC and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then
         local d = i.Position - dragCStart
         counter.Position = UDim2.new(
             cStartPos.X.Scale, cStartPos.X.Offset + d.X,
@@ -1076,4 +1147,4 @@ task.spawn(function()
     end
 end)
 
-print("[FFlag Injector v2] Loaded — by @realz29001")
+print("[FFlag Injector v3] Loaded — by @realz29001")
