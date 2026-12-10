@@ -1,5 +1,5 @@
 -- ============================================
--- LEGACY OPTIMIZER v3.1 - TOGGLE BASED
+-- LEGACY OPTIMIZER v3.2 - FULL POTATO + FPS UNLOCK
 -- ============================================
 
 local Players           = game:GetService("Players")
@@ -25,231 +25,416 @@ end)
 local hasSetFFlag = pcall(function() return setfflag ~= nil end) and setfflag ~= nil
 
 -- ============================================
--- FFLAGS (potato + unlimited FPS)
+-- FFLAGS — TOÀN BỘ TỪ pingpongpotato.json
+-- (bỏ key rác DELETE..., IDKWHY..., JSON string khổng lồ)
 -- ============================================
 local FFLAGS = {
-    -- ===== UNLIMITED FPS =====
-    ["DFIntTaskSchedulerTargetFps"] = "999999",
-    ["FFlagTaskSchedulerLimitTargetFpsTo2402"] = "False",
-    ["FFlagGameBasicSettingsFramerateCap5"] = "False",
-    ["FFlagGameBasicSettingsFramerateCap6"] = "False",
-    ["FFlagGameBasicSettingsFramerateCap7"] = "False",
-    ["DFFlagTaskSchedulerAvoidSleep"] = "True",
-    ["FIntTaskSchedulerAutoThreadLimit"] = "4",
-    ["FIntTaskSchedulerMaxNumOfJobs"] = "96",
-    ["FIntTaskSchedulerAsyncTasksMinimumThreadCount"] = "3",
-    ["FIntTaskSchedulerThreadMin"] = "1",
-    ["FIntTaskSchedulerMaxTempArenaSizeBytes"] = "2147483647",
-    ["FIntRuntimeMaxNumOfThreads"] = "2400",
-    ["DFIntRuntimeConcurrency"] = "4",
-    ["FIntTargetRefreshRate"] = "240",
-    ["FIntRefreshRateLowerBound"] = "240",
-    ["FFlagEnableFPSAndFrameTime"] = "True",
-    ["DFIntGraphicsOptimizationModeMinFrameTimeTargetMs"] = "1",
-    ["DFIntGraphicsOptimizationModeMaxFrameTimeTargetMs"] = "1",
-
-    -- ===== GRAPHICS =====
-    ["FFlagDebugGraphicsPreferD3D11"] = "True",
-    ["FFlagDebugGraphicsDisableMetal"] = "True",
-    ["FFlagDebugSkyGray"] = "True",
-    ["FFlagRenderAllocateShadowMapResourcesOnDemand"] = "True",
-    ["FFlagRenderGpuTextureCompressor"] = "True",
-    ["FFlagRenderInitShadowmaps"] = "True",
-    ["FFlagFastGPULightCulling3"] = "True",
-    ["FFlagDebugForceFSMCPULightCulling"] = "True",
-    ["FFlagDebugForceFutureIsBrightPhase2"] = "False",
-    ["FFlagRenderDynamicResolutionScale8"] = "True",
-    ["FFlagRenderUseTextureManager224"] = "False",
+    -- ==== GRAPHICS / D3D ====
     ["FFlagRenderEnableGlobalInstancingD3D11"] = "False",
     ["FFlagDebugGraphicsDisableDirect3D11"] = "False",
+    ["FFlagDebugGraphicsPreferD3D11"] = "True",
+    ["FStringGetPlayerImageDefaultTimeout"] = "0",
+    ["FIntDebugTextureManagerSkipMips"] = "2147483647",
+    ["FIntRenderTextureTotalBudgetCount"] = "0",
+    ["FFlagDebugSkyGray"] = "true",
+    ["FIntCLI20390_2"] = "0",
+    ["DFFlagDoNotSkipMipsBasedOnSystemMemoryPS"] = "true",
+    ["DFIntDebugLimitMinTextureResolutionWhenSkipMips"] = "2147483647",
+    ["FFLagTM2SkipMipsForUnstreamable2"] = "true",
+    ["DFIntTextureCompositorActiveJobs"] = "0",
     ["FIntRenderShadowmapBias"] = "0",
-    ["FIntRenderShadowIntensity"] = "0",
+    ["DFIntCSGLevelOfDetailSwitchingDistanceL34"] = "0",
+    ["DFIntCSGLevelOfDetailSwitchingDistanceL23"] = "0",
+    ["DFIntCSGLevelOfDetailSwitchingDistanceL12"] = "0",
+    ["DFIntCSGLevelOfDetailSwitchingDistance"] = "0",
+    ["FIntTerrainArraySliceSize"] = "0",
+    ["DFIntLCCageDeformLimit"] = "-1",
+    ["DFIntPerformanceControlTextureQualityBestUtility"] = "-1",
+    ["FFlagRenderUseTextureManager224"] = "false",
+    ["DFIntDebugRestrictGCDistance"] = "1",
+    ["FIntTaskSchedulerAsyncTasksMinimumThreadCount"] = "2",
     ["FIntRenderMaxShadowAtlasUsageBeforeDownscale"] = "80",
     ["FIntRenderShadowMapDepthCacheMemLimit"] = "192",
+    ["FIntUITextureMaxRenderTextureSize"] = "1024",
+    ["FIntTerrainOTAMaxTextureSize"] = "1024",
+    ["FIntOcclusionWorkerThreadCount"] = "5",
+    ["FIntTaskSchedulerMaxNumOfJobs"] = "86",
     ["FIntRenderLocalLightFadeInMs"] = "0",
-    ["FIntRenderLocalLightUpdatesMax"] = "1",
-    ["FIntRenderLocalLightUpdatesMin"] = "0",
-    ["FIntRenderMeshOptimizeVertexBuffer"] = "1",
-    ["FIntRenderGrassDetailStrands"] = "0",
-    ["FIntRenderGrassHeightScaler"] = "0",
-    ["FIntDebugTextureManagerSkipMips"] = "2147483647",
-    ["FIntDebugForceMSAASamples"] = "0",
-    ["FIntDebugFRMOptionalMSAALevelOverride"] = "1",
-    ["FIntUITextureMaxRenderTextureSize"] = "512",
-    ["FIntTerrainOTAMaxTextureSize"] = "512",
     ["FIntDefaultMeshCacheSizeMB"] = "256",
-    ["FIntMeshContentProviderForceCacheSize"] = "268435456",
-    ["FIntOcclusionWorkerThreadCount"] = "6",
-    ["FIntTerrainArraySliceSize"] = "0",
-    ["FIntCameraFarZPlane"] = "2000",
-    ["FIntCameraMaxZoomDistance"] = "2147483647",
+    ["FIntReportDeviceInfoRollout"] = "0",
+    ["FIntTaskSchedulerThreadMin"] = "1",
     ["FIntRobloxGuiBlurIntensity"] = "0",
+    ["FIntDebugForceMSAASamples"] = "0",
     ["FIntFRMMaxGrassDistance"] = "0",
     ["FIntFRMMinGrassDistance"] = "0",
     ["FIntGrassMovementReducedMotionFactor"] = "0",
+    ["FFlagRenderAllocateShadowMapResourcesOnDemand"] = "True",
+    ["FFlagSpecifyNetworkReplicatorScopeForItems"] = "True",
+    ["FFlagHandleAltEnterFullscreenManually"] = "False",
+    ["FFlagGameBasicSettingsFramerateCap5"] = "False",
+    ["FFlagSpecifyNetworkReplicatorScope"] = "True",
+    ["FFlagRenderGpuTextureCompressor"] = "True",
+    ["FFlagBaseThreadPoolUseRuntime2"] = "True",
+    ["FFlagCacheTextBoundsInGuiText"] = "True",
+    ["FFlagDebugForceGenerateHSR"] = "True",
+    ["FFlagRenderInitShadowmaps"] = "True",
+    ["FFlagFastGPULightCulling3"] = "True",
+    ["DFIntAnimationLodFacsVisibilityDenominator"] = "0",
+    ["FFlagDebugGraphicsDisableMetal"] = "true",
     ["FIntSSAOMipLevels"] = "0",
     ["FIntSSAO"] = "0",
-    ["FIntBloomFrmCutoff"] = "-1",
-    ["FIntFullscreenTitleBarTriggerDelayMillis"] = "3600000",
-    ["FIntMininumRequiredMemoryInGB"] = "0",
-    ["FIntMininumRequiredMemoryInMB"] = "0",
-
-    -- ===== TEXTURE =====
+    ["FFlagUseDynamicSun"] = "False",
+    ["DFFlagSkipSomeProperties"] = "true",
+    ["DFFlagSkipSomePropertiesSkip"] = "true",
+    ["FFlagRenderFixFog"] = "True",
+    ["DFIntCanHideGuiGroupId"] = "32380007",
+    ["FIntFontSizePadding"] = "2",
     ["DFIntTextureQualityOverride"] = "1",
-    ["DFFlagTextureQualityOverrideEnabled"] = "True",
-    ["DFIntDebugLimitMinTextureResolutionWhenSkipMips"] = "2147483647",
-    ["DFIntDebugAdditionalNumberOfMipsToSkipForNonAlbedoTextures"] = "0",
-    ["DFIntTextureCompositorActiveJobs"] = "0",
-    ["FIntTextureCompositorLowResFactor"] = "4",
-    ["FIntRenderTextureTotalBudgetCount"] = "0",
-    ["FFlagTM2SkipMipsForUnstreamable2"] = "True",
-    ["DFFlagDoNotSkipMipsBasedOnSystemMemoryPS"] = "True",
-    ["FFlagMigrateTextureManagerIsLocalAsset"] = "True",
-    ["FFlagGraphicsTextureCopy"] = "True",
-    ["FFlagDontRerenderForBadTexture"] = "True",
-    ["FFlagRenderOptimizeDecalTransparencyInvalidation"] = "True",
-
-    -- ===== LOD =====
-    ["DFIntDebugFRMQualityLevelOverride"] = "1",
-    ["DFIntDebugFRMQualityLevelOverrideISTHEFFLAGTHATSETYOURQUALITYBARTO1"] = "True",
-    ["DFIntCSGLevelOfDetailSwitchingDistance"] = "0",
-    ["DFIntCSGLevelOfDetailSwitchingDistanceL12"] = "0",
-    ["DFIntCSGLevelOfDetailSwitchingDistanceL23"] = "0",
-    ["DFIntCSGLevelOfDetailSwitchingDistanceL34"] = "0",
-    ["DFIntLCCageDeformLimit"] = "-1",
-    ["DFIntPerformanceControlTextureQualityBestUtility"] = "-1",
-    ["DFIntDebugRestrictGCDistance"] = "1",
-    ["DFIntAnimationLodFacsVisibilityDenominator"] = "0",
-    ["DFIntAnimationLodFacsDistanceMax"] = "0",
-    ["DFIntAnimationLodFacsDistanceMin"] = "0",
-    ["DFIntRenderClampRoughnessMax"] = "225",
-    ["FIntCSGVoxelizerFadeRadius"] = "0",
-    ["FIntRomarkStartWithGraphicQualityLevel"] = "1",
-    ["FIntVertexSmoothingGroupTolerance"] = "1",
-
-    -- ===== POSTFX =====
-    ["FFlagDisablePostFx"] = "True",
-    ["DisablePostFx"] = "True",
-    ["FFlagDebugSSAOForce"] = "True",
-    ["FFlagVignetteEffectEnabled4"] = "False",
-    ["FFlagFixOutdatedTimeScaleParticles"] = "False",
-    ["FFlagDebugDeterministicParticles"] = "False",
-
-    -- ===== PHYSICS =====
-    ["DFFlagDebugPauseVoxelizer"] = "True",
-    ["DFFlagDebugSkipMeshVoxelizer"] = "True",
+    ["FIntRenderShadowIntensity"] = "0",
     ["DFFlagDebugRenderForceTechnologyVoxel"] = "True",
-    ["DFFlagOptimizePartsInPart"] = "True",
+    ["DFFlagTextureQualityOverrideEnabled"] = "True",
+    ["DFIntTaskSchedulerTargetFps"] = "1000000",
+    ["FIntCameraFarZPlane"] = "2000",
+    ["DFIntRenderClampRoughnessMax"] = "225",
+    ["FIntDebugFRMOptionalMSAALevelOverride"] = "1",
+    ["FFlagEnableFPSAndFrameTime"] = "True",
+    ["FFlagDebugForceFutureIsBrightPhase2"] = "False",
+    ["FFlagCloudsReflectOnWater"] = "False",
+    ["FFlagGlobalWindActivated"] = "False",
+    ["FIntBloomFrmCutoff"] = "-1",
+    ["FFlagRenderNoLowFrmBloom"] = "False",
+    ["DFIntDebugAdditionalNumberOfMipsToSkipForNonAlbedoTextures"] = "0",
+    ["FFlagFixIGMBottomBarVisibility"] = "True",
+    ["FIntUITextureMaxUpdateDepth"] = "1",
+    ["FFlagEnablePowerTraceModule"] = "True",
+    ["FFlagIncludePowerSaverMode"] = "True",
+    ["IDKWHYBUTIncludePowerSaverModeSKIPMIPS"] = "False",
+    ["DisablePostFx"] = "True",
+    ["DFFlagDebugPauseVoxelizer"] = "True",
+    ["DFFlagPolicyServiceReportDetailIsNotSubjectToChinaPolicies"] = "True",
+    ["DFFlagPolicyServiceReportIsNotSubjectToChinaPolicies"] = "True",
     ["DFFlagOptimizeNoCollisionPrimitiveInMidphaseCrash"] = "True",
-    ["FFlagPreOptimizeNoCollisionPrimitive"] = "True",
-    ["FFlagNewOptimizeNoCollisionPrimitiveInMidphase637"] = "True",
-    ["DFFlagOptimizeIsA"] = "True",
-    ["DFFlagOptimizeInstanceQueries"] = "True",
-    ["DFFlagOptimizeClusterCacheAlloc"] = "True",
+    ["DFFlagPerformanceControlEnableMemoryProbing3"] = "True",
+    ["DFFlagEnableCollectiblesJsonStringWriter1"] = "True",
+    ["DFFlagAddKtxTranscodedWidthHeight"] = "True",
+    ["DFFlagTaskSchedulerAvoidSleep"] = "True",
+    ["DFFlagDebugSkipMeshVoxelizer"] = "True",
+    ["DFFlagDebugForceAnisoOff"] = "True",
     ["DFFlagSimOptimizeSetSize"] = "True",
     ["DFFlagReduceCPUWhenBG"] = "True",
-    ["DFFlagJointIrregularityOptimization"] = "True",
-    ["DFFlagUnifyLegacyJointGeometry"] = "True",
-    ["DFFlagSimSkipVoxelCDECMerge"] = "True",
-    ["DFFlagSimRefactorCollisionGeometry2"] = "True",
-    ["DFFlagSimDcdRecompUseClosedVoxel4"] = "True",
-    ["DFFlagSimSolverOptimizeGeometricStiffness4"] = "True",
+    ["DFFlagDebugPerfMode"] = "True",
+    ["DFFlagVoiceChatPossibleDuplicateSubscriptionsTelemetry"] = "False",
+    ["DFFlagCLI_151369_CheckMatchmakingAttributesJsonLength"] = "False",
     ["DFFlagSimSolverImprovedPartialSleepDefaultEnabled"] = "False",
+    ["DFFlagEmitSafetyTelemetryInCallbackEnable"] = "False",
     ["DFFlagSimSolverUpdateImprovedSleepEnabled"] = "False",
+    ["DFFlagRccLoadSoundLengthTelemetryEnabled"] = "False",
+    ["DFFlagRenderShaderLoadReportInformation"] = "False",
     ["DFFlagSimAdaptiveUseNewVelocityCriteria"] = "False",
-    ["DFIntDebugSimPrimalStiffness"] = "0",
-    ["FFlagSimEnableDCD16"] = "True",
+    ["DFFlagWindowsWebViewTelemetryEnabled"] = "False",
+    ["DFFlagJsonParserUsesDepthLimit"] = "False",
+    ["DFFlagAlwaysSkipDiskCache"] = "False",
+    ["FFlagPerformanceControlEnablePortTextureManagerTrimMemory"] = "True",
+    ["FFlagEnableHarmonyOnFrameRateManager4"] = "True",
+    ["FFlagDebugApplyHSRForTransparentMesh"] = "True",
+    ["FFlagRealTimeAnimationEnableRefactor"] = "True",
+    ["FFlagAvoidUnnecessaryQuadtreeLock"] = "True",
+    ["FFlagDebugForceFSMCPULightCulling"] = "True",
+    ["FFlagSHUseNewComputeLevelUsesOBB"] = "True",
+    ["FFlagClearCachedChannelOnLaunch"] = "True",
+    ["FFlagDebugCheckRenderThreading"] = "True",
     ["FFlagOptimizeCFrameUpdatesIC4"] = "True",
-    ["FFlagOptimizeCFrameUpdates4"] = "True",
     ["FFlagQuaternionPoseCorrection"] = "True",
-
-    -- ===== NETWORK =====
-    ["DFFlagRakNetUseSlidingWindow4"] = "True",
+    ["FFlagVideoFixSoundVolumeRange"] = "True",
+    ["FFlagLuaMenuPerfImprovements"] = "True",
+    ["FFlagUserShowGuiHideToggles2"] = "True",
+    ["FFlagOptimizeCFrameUpdates4"] = "True",
+    ["FFlagUserShowGuiHideToggles"] = "True",
+    ["FFlagHSRClusterImprovement"] = "True",
+    ["FFlagSHUseNewComputeLevel"] = "True",
+    ["FFlagNewLightAttenuation"] = "True",
+    ["FFlagPreloadMinimalFonts"] = "True",
+    ["FFlagRenderCBRefactor2"] = "True",
+    ["FFlagDebugSSAOForce"] = "True",
+    ["FFlagDisablePostFx"] = "True",
+    ["FFlagSlimService9"] = "True",
+    ["DFIntPolicyServiceReportDetailIsNotSubjectToChinaPoliciesHundredthsPercentage"] = "10000",
+    ["DFIntNetworkStreamingGCUrgentMaxMicroSecondLimitPartsModels"] = "0",
+    ["DFIntVoiceChatTaskStatsTelemetryThrottleHundrethsPercent"] = "0",
+    ["DFIntNetworkStreamingGCMaxMicroSecondLimitPartsModels"] = "0",
+    ["DFIntWindowsWebViewTelemetryThrottleHundredthsPercent"] = "0",
+    ["DFIntJoinInstanceTypeBreakdownJsonSizeLimit"] = "104857600",
+    ["DFIntGraphicsOptimizationModeMaxFrameTimeTargetMs"] = "18",
+    ["DFIntGraphicsOptimizationModeMinFrameTimeTargetMs"] = "17",
+    ["DFIntMacWebViewTelemetryThrottleHundredthsPercent"] = "0",
+    ["DFIntNetworkStreamingGCUrgentMaxMicroSecondLimit"] = "0",
     ["DFIntSignalRHubConnectionHeartbeatTimerRateMs"] = "1000",
+    ["DFIntMatchmakingAttributesJsonLengthLimit"] = "1000000",
+    ["DFIntTrackCountryRegionAPIHundredthsPercent"] = "10000",
+    ["DFIntRbxStorageTelemetryIntervalMS"] = "2147483647",
+    ["DFIntNetworkStreamingGCMaxMicroSecondLimit"] = "0",
     ["DFIntSignalRHubConnectionBaseRetryTimeMs"] = "100",
+    ["DFIntTelemetryProfilerHundredthsPercentage"] = "0",
     ["DFIntSignalRCoreKeepAlivePingPeriodMs"] = "250",
+    ["DFIntPercentileTelemetryHundredPercent"] = "0",
     ["DFIntSignalRCoreHandshakeTimeoutMs"] = "3000",
     ["DFIntSignalRCoreRpcQueueSize"] = "2147483647",
+    ["DFIntVideoMaxNumberOfVideosPlaying"] = "0",
+    ["DFFlagMadeByPingInFFM"] = "True",
+    ["DFIntDebugFRMQualityLevelOverrideISTHEFFLAGTHATSETYOURQUALITYBARTO1"] = "True",
+    ["DFIntDebugFRMQualityLevelOverride"] = "1",
+    ["DFIntAnimationLodFacsDistanceMax"] = "0",
+    ["DFIntAnimationLodFacsDistanceMin"] = "0",
+    ["DFIntJsonParserMaxDepth"] = "2147483647",
     ["DFIntSignalRCoreHubBaseRetryMs"] = "10",
-    ["DFIntSignalRCoreTimerMs"] = "50",
     ["DFIntNetworkStreamMinGrowSize"] = "0",
     ["DFIntSchemaNetworkStreamSize"] = "0",
-    ["DFIntNetworkStreamInitSize"] = "0",
-    ["DFIntNetworkStreamingGCUrgentMaxMicroSecondLimitPartsModels"] = "0",
-    ["DFIntNetworkStreamingGCMaxMicroSecondLimitPartsModels"] = "0",
-    ["DFIntNetworkStreamingGCUrgentMaxMicroSecondLimit"] = "0",
-    ["DFIntNetworkStreamingGCMaxMicroSecondLimit"] = "0",
-    ["FLogNetwork"] = "7",
     ["DFIntApiRateLimit"] = "2147483647",
-    ["FStringGetPlayerImageDefaultTimeout"] = "0",
-
-    -- ===== PRELOAD =====
-    ["DFFlagEnableMeshPreloading"] = "True",
-    ["DFFlagEnableMeshPreloading2"] = "True",
-    ["DFFlagEnableTexturePreloading"] = "True",
-    ["DFFlagEnableSoundPreloading"] = "True",
-    ["FFlagPreloadTextureItemsOption4"] = "True",
-    ["FFlagPreloadMinimalFonts"] = "True",
-    ["FFlagRemoveRedundantFontPreloading"] = "True",
-
-    -- ===== LUA/GC =====
+    ["DFIntCLI61964inKB"] = "2147483647",
+    ["DFIntNetworkStreamInitSize"] = "0",
+    ["DFIntSignalRCoreTimerMs"] = "50",
+    ["DFIntMaxFrameBufferSize"] = "4",
     ["DFIntLuauGcStepSizeKb"] = "7",
     ["DFIntLuauGcStepMul"] = "100",
     ["DFIntLuaGcMaxKb"] = "185",
     ["DFIntLuaGcBoost"] = "3",
+    ["FIntTaskSchedulerMaxTempArenaSizeBytes"] = "2147483647",
+    ["FIntFullscreenTitleBarTriggerDelayMillis"] = "3600000",
+    ["FIntStudioWebView2TelemetryHundredthsPercent"] = "0",
+    ["FIntCameraMaxZoomDistance"] = "2147483647",
+    ["FIntRenderMeshOptimizeVertexBuffer"] = "1",
+    ["FIntTaskSchedulerAutoThreadLimit"] = "3",
+    ["FIntLDLStasisCachePurgeRate"] = "1200",
+    ["FIntRenderLocalLightUpdatesMax"] = "1",
+    ["FIntRenderLocalLightUpdatesMin"] = "0",
+    ["FIntMininumRequiredMemoryInGB"] = "0",
+    ["FIntMininumRequiredMemoryInMB"] = "0",
+    ["FIntRenderGrassDetailStrands"] = "0",
+    ["FIntLDLMaxBundleDimension"] = "128",
+    ["FIntLDLStasisCacheMaxAge"] = "2400",
     ["FIntLuauGcGoalCore"] = "100",
     ["FIntLuauGcGoal"] = "83",
-    ["FFlagLuauCodegen"] = "True",
-    ["FFlagDebugCodegenOptSize"] = "True",
-
-    -- ===== UI =====
-    ["FFlagCacheTextBoundsInGuiText"] = "True",
-    ["FFlagGuiHidingApiSupport2"] = "True",
-    ["FFlagGraphicsFixMsaaInGuiScene"] = "True",
-    ["FFlagSortKeyOptimization"] = "True",
+    ["FIntRenderLocalLightFadeInMs_enabled"] = "99999",
+    ["FIntStartupInfluxHundredthsPercentage"] = "0",
+    ["FIntRenderGrassHeightScaler"] = "0",
+    ["DFIntCullFactorPixelThresholdShadowMapLowQuality"] = "2147483647",
     ["FFlagUISUseLastFrameTimeInUpdateInputSignal"] = "True",
-    ["FIntFontSizePadding"] = "2",
-    ["FIntUITextureMaxUpdateDepth"] = "1",
-
-    -- ===== MISC =====
-    ["DFFlagSkipSomeProperties"] = "True",
-    ["DFFlagSkipSomePropertiesSkip"] = "True",
-    ["DFFlagDebugOverrideDPIScale"] = "True",
-    ["DFFlagDisableDPIScale"] = "True",
-    ["DFFlagAlwaysSkipDiskCache"] = "False",
-    ["FFlagDebugForceGenerateHSR"] = "True",
-    ["FFlagRenderCBRefactor2"] = "True",
-    ["FFlagShaderLightingRefactor"] = "True",
-    ["FFlagNewLightAttenuation"] = "True",
-    ["FFlagRenderTestEnableDistanceCulling"] = "True",
-    ["FFlagRenderShadowSkipHugeCulling"] = "True",
-    ["FFlagClearCachedChannelOnLaunch"] = "True",
-    ["FFlagLuaMenuPerfImprovements"] = "True",
-    ["FFlagRealTimeAnimationEnableRefactor"] = "True",
-    ["FFlagAnimationClipMemCacheEnabled"] = "True",
+    ["FFlagEnableRuntimeThreadVisQueries4"] = "True",
+    ["FFlagVignetteEffectEnabled4"] = "False",
+    ["FFlagShoeSkipRenderMesh"] = "False",
+    ["FFlagEnableVisBugChecks28"] = "True",
+    ["FStringDebugLuaLogPattern"] = "ExpChat/mountClientApp",
+    ["FFlagRemoveRedundantFontPreloading"] = "True",
+    ["DFIntEnableVisBugChecksHundredthPercent"] = "1000",
+    ["FFlagLuauCodegen"] = "True",
+    ["FFlagCSGDecalOptimizeVB"] = "True",
+    ["DFIntRuntimeConcurrency"] = "4",
     ["FFlagOcclusionCullingBetaFeature"] = "True",
-    ["FIntOcclusionCullingBetaFeatureRolloutPercent"] = "100",
     ["FIntEnableCullableScene2HundredthPercent3"] = "100",
+    ["FFlagRenderLegacyShadowsQualityRefactor"] = "True",
+    ["DFIntPerformanceControlFrameTimeMax"] = "1",
+    ["DFFlagOrder66"] = "True",
+    ["FFlagRenderDynamicResolutionScale8"] = "true",
+    ["FIntActivatedCountTimerMSMouse"] = "0",
+    ["DFIntMaximumFreefallMoveTimeInTenths"] = "1000",
+    ["FIntMeshContentProviderForceCacheSize"] = "268435456",
+    ["FIntEmotesAnimationsPerPlayerCacheSize"] = "16777216",
+    ["FIntLmsClientRollout2"] = "0",
+    ["DFIntUserIdPlayerNameCacheSize"] = "33554432",
+    ["DFFlagDebugOverrideDPIScale"] = "True",
+    ["FFlagReconnectDisabled"] = "True",
+    ["FFlagGraphicsFixMsaaInGuiScene"] = "True",
+    ["FIntCSGVoxelizerFadeRadius"] = "0",
+    ["DFFlagRakNetUseSlidingWindow4"] = "True",
+    ["FLogNetwork"] = "7",
+    ["DFFlagDisableDPIScale"] = "True",
+    ["FFlagDebugLightGridShowChunks"] = "False",
+    ["DFIntDebugSimPrimalStiffness"] = "0",
+    ["FFlagAnimationClipMemCacheEnabled"] = "True",
+    ["DFFlagDualWriteRakNetBandwidthParquetPoint"] = "True",
+    ["FFlagHighlightOutlinesOnMobile"] = "False",
+    ["FFlagEngineAPICloudProcessingUseNotificationClient"] = "False",
+    ["DFFlagOptimizeIsA"] = "True",
+    ["FFlagVideoTextureSupportHardwareRender2"] = "True",
+    ["FFlagEnablePreferredTextSizeStyleFixesInPlayerList"] = "True",
+    ["FFlagUseNotificationServiceIsConnected"] = "False",
+    ["FIntOcclusionCullingBetaFeatureRolloutPercent"] = "100",
+    ["FFlagUserHideCharacterParticlesInFirstPerson"] = "True",
+    ["DFFlagOpenCloudV1CreateUserNotificationAsync"] = "False",
+    ["FFlagDebugEnableVRFTUXExperienceInStudio"] = "True",
+    ["FFlagPreOptimizeNoCollisionPrimitive"] = "True",
+    ["FFlagBetaBadgeLearnMoreLinkFormview"] = "False",
+    ["FIntFriendRequestNotificationThrottle"] = "0",
+    ["FFlagSelfViewAvoidErrorOnWrongFaceControlsParenting"] = "False",
+    ["FFlagShaderLightingRefactor"] = "True",
+    ["FFlagDebugDeterministicParticles"] = "False",
+    ["FFlagEnablePreferredTextSizeStyleFixesGameTile"] = "True",
+    ["FFlagEnablePreferredTextSizeStyleFixesAddFriends"] = "True",
+    ["FIntVRTouchControllerTransparency"] = "0",
+    ["DFIntMicroProfilerDpiScaleOverride"] = "100",
+    ["FIntEnableVisBugChecksHundredthPercent27"] = "100",
+    ["FFlagLuaAppGamesPagePreloadingDisabled"] = "False",
+    ["FIntRomarkStartWithGraphicQualityLevel"] = "1",
+    ["FFlagFixOutdatedTimeScaleParticles"] = "False",
+    ["FFlagGuiHidingApiSupport2"] = "True",
+    ["FFlagEnablePreferredTextSizeConnection"] = "True",
+    ["FIntStudioExternalNotificationImplMessageWriteTimeOut"] = "0",
+    ["FFlagSelfViewFixes"] = "False",
+    ["FFlagEnableBetterHapticsResultHandling"] = "True",
+    ["FFlagEnableChildrenLockFromLua"] = "False",
+    ["FFlagSelfieViewEnabled"] = "True",
+    ["FFlagEnableChildrenLockFromLua2"] = "False",
+    ["FFlagFixSettingsHubVRBackgroundError"] = "True",
+    ["FIntVertexSmoothingGroupTolerance"] = "1",
+    ["FIntCAP1544DataSharingUserRolloutPercentage"] = "0",
+    ["FFlagAXPortraitSplitAdaptiveScrollingFix2"] = "True",
+    ["FIntFixForBulkPresenceNotifications"] = "0",
+    ["DFFlagUseVisBugChecks"] = "True",
+    ["FFlagEnablePreferredTextSizeStyleFixesInAvatarExp"] = "True",
+    ["FFlagFixCountOfUnreadNotificationError"] = "False",
+    ["DFFlagSimSolverOptimizeGeometricStiffness4"] = "True",
+    ["FIntRefreshRateLowerBound"] = "120",
+    ["FFlagDontRerenderForBadTexture"] = "True",
+    ["DFIntHACDPointSampleDistApartTenths"] = "2147483647",
+    ["DFStringAltTelegrafAddress"] = "127.0.0.1",
+    ["FFlagRenderShadowSkipHugeCulling"] = "True",
+    ["FFlagAXAdaptiveScrollingAvatarEditor2"] = "True",
+    ["FFlagCoreGuiSelfViewVisibilityFixed"] = "False",
+    ["FFlagUserFixLoadAnimationError"] = "True",
+    ["FFlagSelfViewHumanoidNilCheck"] = "False",
+    ["FFlagEnablePreferredTextSizeScalePerLayerCollector"] = "True",
+    ["FFlagSelfViewMoreNilChecks"] = "False",
+    ["FFlagSelfViewRemoveVPFWhenClosed"] = "False",
+    ["FFlagSelfViewUpdatedCamFraming"] = "False",
+    ["FFlagWindowsReportAbuseNotification"] = "False",
+    ["FFlagAXAdaptiveScrollingImprovementIXPEnabled"] = "True",
+    ["FFlagSelfViewLookUpHumanoidByType"] = "False",
+    ["FFlagNewOptimizeNoCollisionPrimitiveInMidphase637"] = "True",
+    ["DFIntDefaultTimeoutTimeMs"] = "10000",
+    ["FFlagVRMouseMoveOptimization"] = "True",
+    ["DFFlagNotificationServiceIsConnectedProperty"] = "False",
+    ["FFlagGraphicsGLEnableSuperHQShadersExclusion"] = "False",
+    ["DFFlagJointIrregularityOptimization"] = "True",
+    ["FFlagInExperienceUpsellSelfViewFix"] = "False",
+    ["DFIntCullFactorPixelThresholdShadowMapHighQuality"] = "2147483647",
+    ["FFlagFixReducedMotionStuckIGM2"] = "True",
+    ["FIntTextureCompositorLowResFactor"] = "4",
+    ["FFlagDebugSelfViewPerfBenchmark"] = "False",
+    ["DFFlagUnifyLegacyJointGeometry"] = "True",
+    ["FFlagAXAdaptiveScrollingItemResetFix2"] = "True",
+    ["FIntDirectionalAttenuationMaxPoints"] = "1",
+    ["FIntCAP1209DataSharingTOSVersion"] = "0",
+    ["FFlagEnableVisBugChecks27"] = "True",
+    ["DFFlagEnableExperienceNotificationOptInPrompt"] = "False",
+    ["FFlagAXSearchLandingPageIXPEnabled4"] = "False",
+    ["FFlagFixChunkLightingUpdate2"] = "True",
+    ["FFlagLoginPageOptimizedPngs"] = "True",
+    ["FFlagViewCollisionFadeToBlackInVR"] = "False",
+    ["FFlagGraphicsGLEnableHQShadersExclusion"] = "False",
+    ["FFlagPreferredTextSizeSettingBetaFeature"] = "True",
+    ["DFFlagTeleportPreloadingMetrics5"] = "True",
+    ["FFlagLuaAppEnableToastNotificationsCoreScripts4"] = "False",
     ["FFlagEnableCullableScene2OptimizeStep"] = "True",
-    ["DFFlagMadeByPingInFFM"] = "True",
-
-    -- ===== TELEMETRY OFF =====
-    ["FIntReportDeviceInfoRollout"] = "0",
-    ["DFIntTelemetryProfilerHundredthsPercentage"] = "0",
-    ["DFIntPercentileTelemetryHundredPercent"] = "0",
-    ["DFIntRbxStorageTelemetryIntervalMS"] = "2147483647",
-    ["FIntStudioWebView2TelemetryHundredthsPercent"] = "0",
-    ["DFIntWindowsWebViewTelemetryThrottleHundredthsPercent"] = "0",
-    ["DFIntMacWebViewTelemetryThrottleHundredthsPercent"] = "0",
-    ["DFIntVoiceChatTaskStatsTelemetryThrottleHundrethsPercent"] = "0",
-    ["FFlagPropertiesEnableTelemetry"] = "False",
-    ["FFlagRobloxTelemetryAddDeviceRAM"] = "False",
-    ["FFlagRobloxTelemetryAddOsVersionAsTag"] = "False",
-    ["FFlagRobloxTelemetryAddOTAVersionAsTag"] = "False",
+    ["FFlagFixSelfViewPopin"] = "False",
+    ["DFFlagVoiceChatTurnOnMuteUnmuteNotificationHack"] = "False",
+    ["FFlagMockOpenSelfViewForCameraUser"] = "False",
+    ["FFlagFRMRefactor"] = "False",
+    ["FFlagDebugCodegenOptSize"] = "True",
+    ["FFlagEnableRemoveIsFromToastNotification"] = "False",
+    ["FFlagEnableIOSWebViewCookieSyncFix"] = "False",
+    ["FFlagEnableChromeFTUX"] = "True",
+    ["FFlagSimEnableDCD16"] = "True",
+    ["FStringVoiceBetaBadgeLearnMoreLink"] = "null",
+    ["FIntSelfViewTooltipLifetime"] = "0",
+    ["FFlagNotificationsNoLongerRequireControllerState"] = "False",
+    ["FFlagVisBugChecksThreadYield"] = "True",
+    ["FFlagEnablePreferredTextSizeStyleFixesInAppShell3"] = "True",
+    ["FIntRuntimeMaxNumOfThreads"] = "2400",
+    ["FFlagGraphicsTextureCopy"] = "True",
+    ["FFlagEnablePreferredTextSizeStyleFixesInPurchasePrompt"] = "True",
+    ["DFFlagSimDcdRecompUseClosedVoxel4"] = "True",
+    ["FFlagDisableChromeV3StaticSelfView"] = "False",
+    ["FFlagSettingsHubIndependentBackgroundVisibility"] = "True",
+    ["FFlagVRFixCursorJitterLua"] = "True",
+    ["FIntAXAdaptiveScrollingJustSelectedMillis"] = "2000",
+    ["FFlagEnablePreferredTextSizeScale"] = "True",
+    ["FFlagEnablePreferredTextSizeStyleFixesInReportMenu"] = "True",
+    ["FFlagRenderDebugCheckThreading2"] = "True",
+    ["FIntPreferredTextSizeSettingBetaFeatureRolloutPercent"] = "100",
+    ["FFlagNotificationButtonTypeVariantMappingEmphasis"] = "False",
+    ["DFStringTelegrafAddress"] = "127.0.0.1",
+    ["FFlagFixExitDialogBlockVRView"] = "True",
+    ["DFFlagSimRefactorCollisionGeometry2"] = "True",
+    ["FFlagEnablePreferredTextSizeStyleFixesInExperienceMenu"] = "True",
+    ["FFlagDebugStudioForceSystemDeprecationNotification"] = "False",
+    ["DFFlagSimSkipVoxelCDECMerge"] = "True",
+    ["FFlagEnablePreferredTextSizeStyleFixesInAppShell4"] = "True",
+    ["FFlagDebugEnableDirectAudioOcclusion2"] = "True",
+    ["FFlagRenderOptimizeDecalTransparencyInvalidation"] = "True",
+    ["DFFlagEnableMeshPreloading2"] = "True",
+    ["FFlagSelfViewCameraDefaultButtonInViewPort"] = "False",
+    ["FFlagEnableVRFTUXExperienceV2"] = "True",
+    ["FFlagSelfViewTweaksPass"] = "False",
+    ["DFStringWebviewUrlAllowlist"] = "",
+    ["FFlagDisableFeedbackSoothsayerCheck"] = "False",
+    ["FFlagRenderLightGridEfficientTextureAtlasUpdate"] = "True",
+    ["FIntTargetRefreshRate"] = "144",
+    ["FFlagFixIGMTabTransitions"] = "True",
+    ["FFlagPreferredTextSizeStyleFixEventDescriptionExperienceTile"] = "True",
+    ["FFlagToastNotificationsReceivedAndDismissedSignals"] = "False",
+    ["FFlagAXFixAdaptiveScrollingSnapAndroid"] = "True",
+    ["FFlagFixParticleAttachmentCulling"] = "False",
+    ["FIntUnifiedLightingBlendZone"] = "1",
+    ["FFlagSelfViewGetRidOfFalselyRenderedFaceDecal"] = "False",
+    ["FFlagSortKeyOptimization"] = "True",
+    ["FFlagTaskSchedulerLimitTargetFpsTo2402"] = "False",
+    ["FFlagLuaAppGenreUnderConstruction"] = "False",
+    ["FFlagAXAdaptiveScrollingSnapItemEditor"] = "True",
+    ["DFFlagOptimizePartsInPart"] = "True",
+    ["FFlagAdaptiveScrollingFrameOnServer"] = "True",
+    ["FFlagEnablePreferredTextSizeStyleFixesInCaptureMenu"] = "True",
+    ["FStringInExperienceNotificationsLayer"] = "",
+    ["FFlagFixParticleEmissionBias2"] = "False",
+    ["FStringGraphicsDisableUnalignedDxtGPUNameBlacklist"] = "null",
+    ["FFlagEnablePreferredTextSizeSettingInMenus2"] = "True",
+    ["FFlagRenderTestEnableDistanceCulling"] = "True",
+    ["DFFlagOptimizeClusterCacheAlloc"] = "True",
+    ["DFFlagOptimizeInstanceQueries"] = "True",
+    ["FFlagEnablePreferredTextSizeGuiService"] = "True",
+    ["FFlagRemovedRbxRenderingPreProcessor"] = "False",
+    ["FFlagRbxStorageUseMemCache"] = "True",
+    ["DFFlagEnableTexturePreloading"] = "True",
+    ["DFFlagEnableMeshPreloading"] = "True",
+    ["DFFlagEnableSoundPreloading"] = "True",
+    ["FFlagPreloadTextureItemsOption4"] = "True",
+    ["FFlagMigrateTextureManagerIsLocalAsset"] = "True",
 }
 
 -- ============================================
--- OPTIMIZE FUNCTIONS (chỉ chạy khi bật switch)
+-- FPS UNLOCK — set các flag ép cứng, chạy SAU CÙNG
+-- ============================================
+local FPS_UNLOCK_FLAGS = {
+    ["FFlagTaskSchedulerLimitTargetFpsTo2402"] = "False",
+    ["FFlagGameBasicSettingsFramerateCap5"] = "False",
+    ["FFlagGameBasicSettingsFramerateCap6"] = "False",
+    ["FFlagGameBasicSettingsFramerateCap7"] = "False",
+    ["FFlagGameBasicSettingsFramerateCap8"] = "False",
+    ["FFlagFRMRefactor"] = "False",              -- tắt FRM mới để không override cap
+    ["FFlagEnableFrameRateCap"] = "False",
+    ["FFlagDisableFrameRateCap"] = "True",
+    ["FIntRenderFRMTargetFps"] = "9999",         -- frame rate manager target
+    ["FIntFRMMinimumFps"] = "9999",
+    ["FIntFRMMaximumFps"] = "9999",
+    ["DFIntRenderFRMTargetFPS"] = "9999",
+    ["FIntRobloxGuiFpsCap"] = "9999",
+    ["FIntTargetRefreshRate"] = "240",
+    ["FIntRefreshRateLowerBound"] = "240",
+    ["FIntRefreshRateUpperBound"] = "240",
+    ["DFIntTaskSchedulerTargetFps"] = "999999",   -- SET CUỐI
+}
+
+-- ============================================
+-- OPTIMIZE STATE
 -- ============================================
 local optimizeActive = false
 
@@ -257,6 +442,10 @@ local function applyFlags()
     if not hasSetFFlag then return 0 end
     local n = 0
     for k, v in pairs(FFLAGS) do
+        pcall(function() setfflag(k, tostring(v)); n = n + 1 end)
+    end
+    -- Set FPS unlock flags SAU CÙNG
+    for k, v in pairs(FPS_UNLOCK_FLAGS) do
         pcall(function() setfflag(k, tostring(v)); n = n + 1 end)
     end
     return n
@@ -390,7 +579,7 @@ local function runOptimize()
     task.spawn(setupLighting)
     task.spawn(function()
         local n = applyFlags()
-        if n > 0 then print("[Legacy v3.1] Applied " .. n .. " flags") end
+        if n > 0 then print("[Legacy v3.2] Applied " .. n .. " flags") end
     end)
     task.spawn(cleanupWorkspace)
     startDescAdded()
@@ -410,8 +599,7 @@ local rgbConns = {}
 local function startRGB(fn)
     local t = 0
     local c = RunService.RenderStepped:Connect(function(dt)
-        t = t + dt
-        fn(t)
+        t = t + dt; fn(t)
     end)
     table.insert(rgbConns, c)
     return c
@@ -432,10 +620,10 @@ local function rgb(t, off)
 end
 
 -- ============================================
--- COUNTER UI (hiện đầy đủ ngay, switch OFF mặc định)
+-- COUNTER UI
 -- ============================================
 local statsGui = Instance.new("ScreenGui")
-statsGui.Name = "LegacyStatsV31"
+statsGui.Name = "LegacyStatsV32"
 statsGui.ResetOnSpawn = false
 statsGui.IgnoreGuiInset = true
 statsGui.DisplayOrder = 2147483647
@@ -475,7 +663,6 @@ startRGB(function(t)
     rootGlow.BackgroundTransparency = 0.8 + math.abs(math.sin(t * 2.2)) * 0.12
 end)
 
--- Accent dọc trái
 local sideAccent = Instance.new("Frame")
 sideAccent.Size = UDim2.new(0, 2, 1, -16)
 sideAccent.Position = UDim2.new(0, 0, 0, 8)
@@ -483,11 +670,9 @@ sideAccent.BackgroundColor3 = Color3.fromRGB(255,255,255)
 sideAccent.BorderSizePixel = 0
 sideAccent.Parent = root
 Instance.new("UICorner", sideAccent).CornerRadius = UDim.new(1, 0)
-startRGB(function(t)
-    sideAccent.BackgroundColor3 = rgb(t, 0.2)
-end)
+startRGB(function(t) sideAccent.BackgroundColor3 = rgb(t, 0.2) end)
 
--- ===== FPS =====
+-- FPS
 local fpsBlock = Instance.new("Frame")
 fpsBlock.Size = UDim2.new(0, 118, 0, 26)
 fpsBlock.Position = UDim2.new(0, 12, 0, 6)
@@ -526,7 +711,7 @@ fpsTag.TextColor3 = Color3.fromRGB(150,150,150)
 fpsTag.TextXAlignment = Enum.TextXAlignment.Right
 fpsTag.Parent = fpsBlock
 
--- ===== PING =====
+-- PING
 local pingBlock = Instance.new("Frame")
 pingBlock.Size = UDim2.new(0, 118, 0, 26)
 pingBlock.Position = UDim2.new(0, 12, 0, 30)
@@ -565,7 +750,7 @@ pingTag.TextColor3 = Color3.fromRGB(150,150,150)
 pingTag.TextXAlignment = Enum.TextXAlignment.Right
 pingTag.Parent = pingBlock
 
--- ===== SWITCH (mặc định OFF) =====
+-- SWITCH
 local switchBg = Instance.new("Frame")
 switchBg.Size = UDim2.new(0, 32, 0, 18)
 switchBg.Position = UDim2.new(1, -46, 0, 10)
@@ -586,7 +771,7 @@ Instance.new("UICorner", switchGlow).CornerRadius = UDim.new(1, 0)
 
 local switchKnob = Instance.new("Frame")
 switchKnob.Size = UDim2.new(0, 14, 0, 14)
-switchKnob.Position = UDim2.new(0, 2, 0.5, -7)  -- mặc định OFF = trái
+switchKnob.Position = UDim2.new(0, 2, 0.5, -7)
 switchKnob.BackgroundColor3 = Color3.fromRGB(255,255,255)
 switchKnob.BorderSizePixel = 0
 switchKnob.Parent = switchBg
@@ -598,7 +783,6 @@ switchBtn.BackgroundTransparency = 1
 switchBtn.Text = ""
 switchBtn.Parent = switchBg
 
--- Pin + Close góc dưới phải
 local pinBtn = Instance.new("TextButton")
 pinBtn.Size = UDim2.new(0, 24, 0, 24)
 pinBtn.Position = UDim2.new(1, -68, 1, -30)
@@ -619,9 +803,8 @@ closeBtn.TextSize = 12
 closeBtn.TextColor3 = Color3.fromRGB(255,255,255)
 closeBtn.Parent = root
 
--- ===== SWITCH LOGIC =====
 local switchRGBConn
-local switchOn = false  -- mặc định OFF
+local switchOn = false
 
 local function setSwitch(on)
     switchOn = on
@@ -649,7 +832,6 @@ end
 
 switchBtn.MouseButton1Click:Connect(function() setSwitch(not switchOn) end)
 
--- Pin / drag
 local pinned = false
 pinBtn.MouseButton1Click:Connect(function()
     pinned = not pinned
@@ -677,7 +859,6 @@ end)
 
 closeBtn.MouseButton1Click:Connect(function() statsGui:Destroy() end)
 
--- ===== FPS / PING UPDATE =====
 local frames = 0
 RunService.RenderStepped:Connect(function() frames = frames + 1 end)
 
@@ -692,4 +873,4 @@ task.spawn(function()
     end
 end)
 
-print("Legacy Optimizer v3.1 loaded — toggle ON to optimize")
+print("Legacy Optimizer v3.2 loaded")
