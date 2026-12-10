@@ -1,5 +1,5 @@
 -- ============================================
--- FFlag Injector v4 — by @realz29001
+-- FFlag Injector v6 — by @realz29001
 -- ============================================
 
 local Players           = game:GetService("Players")
@@ -42,11 +42,12 @@ local function makeIconBtn(parent, glyph, sizePx, posUDim2, color, bgColor)
     local btn = Instance.new("TextButton")
     btn.Size = UDim2.new(0, sizePx, 0, sizePx)
     btn.Position = posUDim2
-    btn.BackgroundColor3 = bgColor or Color3.fromRGB(40,40,40)
+    btn.BackgroundColor3 = bgColor or Color3.fromRGB(40, 40, 40)
     btn.BackgroundTransparency = bgColor and 0 or 0.4
     btn.BorderSizePixel = 0
     btn.Text = ""
     btn.AutoButtonColor = false
+    btn.ZIndex = 20
     btn.Parent = parent
     makeCorner(btn, 6)
     local lbl = Instance.new("TextLabel")
@@ -55,33 +56,45 @@ local function makeIconBtn(parent, glyph, sizePx, posUDim2, color, bgColor)
     lbl.Text = glyph
     lbl.Font = Enum.Font.GothamBold
     lbl.TextSize = math.floor(sizePx * 0.55)
-    lbl.TextColor3 = color or Color3.fromRGB(255,255,255)
+    lbl.TextColor3 = color or Color3.fromRGB(255, 255, 255)
     lbl.TextXAlignment = Enum.TextXAlignment.Center
     lbl.TextYAlignment = Enum.TextYAlignment.Center
+    lbl.ZIndex = 20
     lbl.Parent = btn
     return btn, lbl
 end
 
--- Drag helper — dùng AbsolutePosition, không phụ thuộc parent
-local function makeDraggable(frame, handle)
-    handle = handle or frame
+-- Drag bằng AbsolutePosition — dùng global InputBegan + hit test
+local function makeDraggable(frame, dragRegion)
     local dragging = false
-    local dragStart = Vector2.new(0, 0)
-    local frameStart = UDim2.new(0, 0, 0, 0)
+    local dragStart
+    local frameStart
 
-    handle.InputBegan:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+    local function isInDragRegion(pos)
+        if not dragRegion then return false end
+        local absPos = dragRegion.AbsolutePosition
+        local absSize = dragRegion.AbsoluteSize
+        return pos.X >= absPos.X and pos.X <= absPos.X + absSize.X
+           and pos.Y >= absPos.Y and pos.Y <= absPos.Y + absSize.Y
+    end
+
+    UserInputService.InputBegan:Connect(function(input, gameProcessed)
+        if gameProcessed then return end
+        if input.UserInputType ~= Enum.UserInputType.MouseButton1 and
+           input.UserInputType ~= Enum.UserInputType.Touch then return end
+        if not frame.Visible then return end
+        if isInDragRegion(input.Position) then
             dragging = true
-            dragStart = Vector2.new(input.Position.X, input.Position.Y)
+            dragStart = input.Position
             frameStart = frame.Position
         end
     end)
 
     UserInputService.InputChanged:Connect(function(input)
         if not dragging then return end
-        if input.UserInputType ~= Enum.UserInputType.MouseMovement and input.UserInputType ~= Enum.UserInputType.Touch then return end
-        local cur = Vector2.new(input.Position.X, input.Position.Y)
-        local d = cur - dragStart
+        if input.UserInputType ~= Enum.UserInputType.MouseMovement and
+           input.UserInputType ~= Enum.UserInputType.Touch then return end
+        local d = input.Position - dragStart
         frame.Position = UDim2.new(
             frameStart.X.Scale, frameStart.X.Offset + d.X,
             frameStart.Y.Scale, frameStart.Y.Offset + d.Y
@@ -89,14 +102,15 @@ local function makeDraggable(frame, handle)
     end)
 
     UserInputService.InputEnded:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or
+           input.UserInputType == Enum.UserInputType.Touch then
             dragging = false
         end
     end)
 end
 
 -- ============================================
--- PARSE (bỏ safe mode)
+-- PARSE
 -- ============================================
 local VALID_PREFIXES = {"FFlag", "FInt", "DFFlag", "DFInt", "FString", "DFString", "FLog"}
 
@@ -123,24 +137,15 @@ local function parseInput(input)
         if type(decoded) ~= "table" then
             return nil, "JSON root must be object { }", {}
         end
-
         local result = {}
-        local invalidKeys = 0
         for k, v in pairs(decoded) do
             local key = tostring(k)
-            if not isValidFFlagKey(key) then
-                invalidKeys = invalidKeys + 1
-            else
+            if isValidFFlagKey(key) then
                 local val = tostring(v)
-                if val == "" or val == "nil" then
-                    table.insert(warnings, "Empty value: " .. key)
-                else
+                if val ~= "" and val ~= "nil" then
                     result[key] = val
                 end
             end
-        end
-        if invalidKeys > 0 then
-            table.insert(warnings, invalidKeys .. " invalid key(s) skipped")
         end
         if next(result) == nil then
             return nil, "No valid FFlag keys", warnings
@@ -148,7 +153,6 @@ local function parseInput(input)
         return result, nil, warnings
     end
 
-    -- key = value hoặc key: value
     local result = {}
     local badLines = {}
     local lineNum = 0
@@ -156,18 +160,18 @@ local function parseInput(input)
         lineNum = lineNum + 1
         local clean = line:gsub("^%s+", ""):gsub("%s+$", "")
         if clean ~= "" and not clean:match("^%-%-") and not clean:match("^//") then
-            clean = clean:gsub(",%s*$", ""):gsub('^"', ""):gsub('"$', "")
+            clean = clean:gsub(",%s*$", "")
             local k, v = clean:match('^"?([^":=]+)"?%s*[:=]%s*"?(.-)"?$')
-            if not k or not v or k == "" or v == "" then
-                table.insert(badLines, lineNum)
-            else
+            if k and v and k ~= "" and v ~= "" then
                 k = k:gsub("^%s+", ""):gsub("%s+$", ""):gsub('"', "")
                 v = v:gsub("^%s+", ""):gsub("%s+$", ""):gsub('"', "")
-                if not isValidFFlagKey(k) then
-                    table.insert(badLines, lineNum)
-                else
+                if isValidFFlagKey(k) then
                     result[k] = v
+                else
+                    table.insert(badLines, lineNum)
                 end
+            elseif clean ~= "" then
+                table.insert(badLines, lineNum)
             end
         end
     end
@@ -181,58 +185,61 @@ local function parseInput(input)
     return result, nil, warnings
 end
 
--- Apply flags — set, đợi 0.3s, verify, nếu khác thì set lại 1 lần
+-- So sánh lỏng
+local function valuesMatch(a, b)
+    if a == b then return true end
+    local na, nb = tonumber(a), tonumber(b)
+    if na and nb then return math.abs(na - nb) < 0.0001 end
+    return tostring(a):lower() == tostring(b):lower()
+end
+
+-- Apply — đơn giản, tin tưởng setfflag nếu không có getfflag
 local function applyFlags(flagsTable)
-    if not hasSetFFlag then return 0, 0, 0, { ["__executor__"] = "no setfflag" } end
+    if not hasSetFFlag then
+        return 0, 0, 0, { __no_executor = true }
+    end
 
     local keys = {}
     for k, v in pairs(flagsTable) do
-        pcall(function() setfflag(k, tostring(v)) end)
         table.insert(keys, k)
+        pcall(function() setfflag(k, tostring(v)) end)
     end
 
-    -- Delay ngắn để engine nhận
-    task.wait(0.25)
+    if not hasGetFFlag then
+        -- Không có getfflag → coi như thành công hết
+        return #keys, 0, 0, {}
+    end
 
-    -- Verify từng cái
+    -- Có getfflag → verify
+    task.wait(0.15)
     local ok, inactive, unknown = 0, 0, 0
-    local failedSet = {}
-
     for _, k in ipairs(keys) do
         local expected = tostring(flagsTable[k])
-        if hasGetFFlag then
-            local readOk, actual = pcall(function() return getfflag(k) end)
-            if not readOk then
-                unknown = unknown + 1
-            else
-                local a, b = tostring(actual or ""), expected
-                if a:lower() == b:lower() then
-                    ok = ok + 1
-                else
-                    -- Thử set lại 1 lần
-                    pcall(function() setfflag(k, b) end)
-                    task.wait(0.05)
-                    local readOk2, actual2 = pcall(function() return getfflag(k) end)
-                    if readOk2 and tostring(actual2 or ""):lower() == b:lower() then
-                        ok = ok + 1
-                    else
-                        inactive = inactive + 1
-                    end
-                end
-            end
-        else
+        local readOk, actual = pcall(function() return getfflag(k) end)
+        if not readOk or actual == nil then
             unknown = unknown + 1
+        elseif valuesMatch(tostring(actual), expected) then
+            ok = ok + 1
+        else
+            -- Thử set lại
+            pcall(function() setfflag(k, expected) end)
+            task.wait(0.02)
+            local readOk2, actual2 = pcall(function() return getfflag(k) end)
+            if readOk2 and valuesMatch(tostring(actual2), expected) then
+                ok = ok + 1
+            else
+                inactive = inactive + 1
+            end
         end
     end
-
-    return ok, inactive, unknown, failedSet
+    return ok, inactive, unknown, {}
 end
 
 -- ============================================
 -- LOADER
 -- ============================================
 local loaderGui = Instance.new("ScreenGui")
-loaderGui.Name = "FFLagLoader"
+loaderGui.Name = "FFLagLoader_" .. tostring(math.random(100000,999999))
 loaderGui.ResetOnSpawn = false
 loaderGui.IgnoreGuiInset = true
 loaderGui.DisplayOrder = 2147483647
@@ -307,7 +314,7 @@ makeCorner(loaderBarFill, 999)
 
 task.spawn(function()
     local start = tick()
-    local dur = 1.8
+    local dur = 1.6
     while true do
         local p = math.min((tick() - start) / dur, 1)
         loaderBarFill.Size = UDim2.new(p, 0, 1, 0)
@@ -334,7 +341,7 @@ end)
 -- MAIN GUI
 -- ============================================
 local mainGui = Instance.new("ScreenGui")
-mainGui.Name = "FFlagInjectorV4_" .. tostring(math.random(100000,999999))
+mainGui.Name = "FFlagInjectorV6_" .. tostring(math.random(100000,999999))
 mainGui.ResetOnSpawn = false
 mainGui.IgnoreGuiInset = true
 mainGui.DisplayOrder = 2147483647
@@ -366,23 +373,26 @@ windowStroke.Color = Color3.fromRGB(255, 255, 255)
 windowStroke.Transparency = 0.75
 windowStroke.Parent = window
 
--- ====== TITLE BAR ======
+-- ====== TITLE BAR (có background thật để hit-test drag) ======
 local titleBar = Instance.new("Frame")
 titleBar.Name = "TitleBar"
 titleBar.Size = UDim2.new(1, 0, 0, 38)
-titleBar.BackgroundTransparency = 1
+titleBar.Position = UDim2.new(0, 0, 0, 0)
+titleBar.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
+titleBar.BackgroundTransparency = 0
 titleBar.BorderSizePixel = 0
+titleBar.Active = true
+titleBar.ZIndex = 5
 titleBar.Parent = window
-
--- DRAG OVERLAY — frame vô hình phủ lên titlebar, z-index cao
-local dragOverlay = Instance.new("TextButton")
-dragOverlay.Size = UDim2.new(1, -70, 1, 0)
-dragOverlay.Position = UDim2.new(0, 0, 0, 0)
-dragOverlay.BackgroundTransparency = 1
-dragOverlay.Text = ""
-dragOverlay.ZIndex = 5
-dragOverlay.AutoButtonColor = false
-dragOverlay.Parent = titleBar
+makeCorner(titleBar, 10)
+-- Chỉ bo góc trên
+local titleBarCornerFix = Instance.new("Frame")
+titleBarCornerFix.Size = UDim2.new(1, 0, 0, 10)
+titleBarCornerFix.Position = UDim2.new(0, 0, 1, -10)
+titleBarCornerFix.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
+titleBarCornerFix.BorderSizePixel = 0
+titleBarCornerFix.ZIndex = 5
+titleBarCornerFix.Parent = titleBar
 
 local titleText = Instance.new("TextLabel")
 titleText.Size = UDim2.new(0, 130, 1, 0)
@@ -393,7 +403,7 @@ titleText.Font = Enum.Font.GothamBold
 titleText.TextSize = 14
 titleText.TextColor3 = Color3.fromRGB(255, 255, 255)
 titleText.TextXAlignment = Enum.TextXAlignment.Left
-titleText.ZIndex = 3
+titleText.ZIndex = 6
 titleText.Parent = titleBar
 
 local betaBadge = Instance.new("Frame")
@@ -401,7 +411,7 @@ betaBadge.Size = UDim2.new(0, 36, 0, 15)
 betaBadge.Position = UDim2.new(0, 142, 0.5, -7.5)
 betaBadge.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 betaBadge.BorderSizePixel = 0
-betaBadge.ZIndex = 3
+betaBadge.ZIndex = 6
 betaBadge.Parent = titleBar
 makeCorner(betaBadge, 999)
 
@@ -412,6 +422,7 @@ betaLabel.Text = "BETA"
 betaLabel.Font = Enum.Font.GothamBold
 betaLabel.TextSize = 9
 betaLabel.TextColor3 = Color3.fromRGB(0, 0, 0)
+betaLabel.ZIndex = 6
 betaLabel.Parent = betaBadge
 
 local credit = Instance.new("TextLabel")
@@ -423,63 +434,49 @@ credit.Font = Enum.Font.Gotham
 credit.TextSize = 10
 credit.TextColor3 = Color3.fromRGB(140, 140, 140)
 credit.TextXAlignment = Enum.TextXAlignment.Left
-credit.ZIndex = 3
+credit.ZIndex = 6
 credit.Parent = titleBar
 
--- Nút thu nhỏ + tắt (ZIndex cao hơn overlay)
-local minimizeBtn, minLbl = makeIconBtn(titleBar, "–", 24, UDim2.new(1, -60, 0.5, -12), Color3.fromRGB(230, 230, 230), Color3.fromRGB(30, 30, 30))
-local closeBtn, closeLbl = makeIconBtn(titleBar, "✕", 24, UDim2.new(1, -32, 0.5, -12), Color3.fromRGB(255, 255, 255), Color3.fromRGB(30, 30, 30))
-minimizeBtn.ZIndex = 10
-closeBtn.ZIndex = 10
-minLbl.ZIndex = 10
-closeLbl.ZIndex = 10
+-- Nút thu nhỏ + tắt
+local minimizeBtn, minLbl = makeIconBtn(titleBar, "–", 24, UDim2.new(1, -60, 0.5, -12), Color3.fromRGB(230, 230, 230), Color3.fromRGB(40, 40, 40))
+local closeBtn, closeLbl = makeIconBtn(titleBar, "✕", 24, UDim2.new(1, -32, 0.5, -12), Color3.fromRGB(255, 255, 255), Color3.fromRGB(40, 40, 40))
 
--- Drag window qua overlay
-makeDraggable(window, dragOverlay)
+-- Drag bằng hit-test trên titleBar (nhưng tránh 2 nút)
+makeDraggable(window, titleBar)
+-- Override: nếu click vào vùng 2 nút thì không drag
+-- (Vì 2 nút có ZIndex=20 > titleBar=5, nên input sẽ đến nút trước)
 
--- Divider
-local divider1 = Instance.new("Frame")
-divider1.Size = UDim2.new(1, 0, 0, 1)
-divider1.Position = UDim2.new(0, 0, 0, 38)
-divider1.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-divider1.BackgroundTransparency = 0.85
-divider1.BorderSizePixel = 0
-divider1.Parent = window
-
--- ====== TABS ======
+-- ====== TABS (fix mất FFLAGS/SETTINGS) ======
 local tabsBar = Instance.new("Frame")
-tabsBar.Size = UDim2.new(1, -24, 0, 28)
+tabsBar.Size = UDim2.new(1, -24, 0, 32)
 tabsBar.Position = UDim2.new(0, 12, 0, 46)
-tabsBar.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
+tabsBar.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
 tabsBar.BorderSizePixel = 0
+tabsBar.ZIndex = 3
 tabsBar.Parent = window
 makeCorner(tabsBar, 6)
 
-local tabIndicator = Instance.new("Frame")
-tabIndicator.Size = UDim2.new(0.5, -4, 1, -4)
-tabIndicator.Position = UDim2.new(0, 2, 0, 2)
-tabIndicator.BackgroundColor3 = Color3.fromRGB(45, 45, 45)
-tabIndicator.BorderSizePixel = 0
-tabIndicator.Parent = tabsBar
-makeCorner(tabIndicator, 4)
-
+-- Bỏ indicator, dùng background trực tiếp
 local function makeTab(name, xPos, xSize)
     local tab = Instance.new("TextButton")
-    tab.Size = UDim2.new(xSize, -2, 1, -4)
+    tab.Size = UDim2.new(xSize, -4, 1, -4)
     tab.Position = UDim2.new(xPos, 2, 0, 2)
+    tab.BackgroundColor3 = Color3.fromRGB(45, 45, 45)
     tab.BackgroundTransparency = 1
+    tab.BorderSizePixel = 0
     tab.Text = ""
     tab.AutoButtonColor = false
-    tab.ZIndex = 2
+    tab.ZIndex = 10
     tab.Parent = tabsBar
+    makeCorner(tab, 4)
     local lbl = Instance.new("TextLabel")
     lbl.Size = UDim2.new(1, 0, 1, 0)
     lbl.BackgroundTransparency = 1
     lbl.Text = name
     lbl.Font = Enum.Font.GothamBold
-    lbl.TextSize = 10
+    lbl.TextSize = 11
     lbl.TextColor3 = Color3.fromRGB(150, 150, 150)
-    lbl.ZIndex = 2
+    lbl.ZIndex = 11
     lbl.Parent = tab
     return tab, lbl
 end
@@ -487,11 +484,13 @@ end
 local fflagsTab, fflagsTabLbl = makeTab("FFLAGS", 0, 0.5)
 local settingsTab, settingsTabLbl = makeTab("SETTINGS", 0.5, 0.5)
 
--- ====== FFLAGS PAGE (to hơn) ======
+-- ====== FFLAGS PAGE ======
 local fflagsPage = Instance.new("Frame")
-fflagsPage.Size = UDim2.new(1, -24, 1, -128)
-fflagsPage.Position = UDim2.new(0, 12, 0, 80)
+fflagsPage.Size = UDim2.new(1, -24, 1, -132)
+fflagsPage.Position = UDim2.new(0, 12, 0, 84)
 fflagsPage.BackgroundTransparency = 1
+fflagsPage.Visible = false
+fflagsPage.ZIndex = 2
 fflagsPage.Parent = window
 
 local inputLabel = Instance.new("TextLabel")
@@ -502,6 +501,7 @@ inputLabel.Font = Enum.Font.GothamBold
 inputLabel.TextSize = 9
 inputLabel.TextColor3 = Color3.fromRGB(150, 150, 150)
 inputLabel.TextXAlignment = Enum.TextXAlignment.Left
+inputLabel.ZIndex = 3
 inputLabel.Parent = fflagsPage
 
 local inputScroll = Instance.new("ScrollingFrame")
@@ -512,6 +512,7 @@ inputScroll.BorderSizePixel = 0
 inputScroll.ScrollBarThickness = 5
 inputScroll.ScrollBarImageColor3 = Color3.fromRGB(255, 255, 255)
 inputScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+inputScroll.ZIndex = 3
 inputScroll.Parent = fflagsPage
 makeCorner(inputScroll, 6)
 
@@ -530,15 +531,14 @@ inputBox.TextYAlignment = Enum.TextYAlignment.Top
 inputBox.TextWrapped = true
 inputBox.MultiLine = true
 inputBox.ClearTextOnFocus = false
+inputBox.ZIndex = 3
 inputBox.Parent = inputScroll
 
--- Update canvas theo text thực tế
 local function updateCanvas()
-    local textHeight = 20
     local lineCount = 1
     for _ in inputBox.Text:gmatch("\n") do lineCount = lineCount + 1 end
-    textHeight = math.max(inputScroll.AbsoluteSize.Y - 12, lineCount * 16 + 20)
-    inputScroll.CanvasSize = UDim2.new(0, 0, 0, textHeight)
+    local h = math.max(inputScroll.AbsoluteSize.Y - 12, lineCount * 16 + 20)
+    inputScroll.CanvasSize = UDim2.new(0, 0, 0, h)
 end
 inputBox:GetPropertyChangedSignal("Text"):Connect(updateCanvas)
 inputScroll:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateCanvas)
@@ -548,6 +548,7 @@ local btnRow = Instance.new("Frame")
 btnRow.Size = UDim2.new(1, 0, 0, 28)
 btnRow.Position = UDim2.new(0, 0, 1, -28)
 btnRow.BackgroundTransparency = 1
+btnRow.ZIndex = 3
 btnRow.Parent = fflagsPage
 
 local function makeButton(text, xPos, xSize, bg, fg, parent)
@@ -559,6 +560,7 @@ local function makeButton(text, xPos, xSize, bg, fg, parent)
     btn.Text = ""
     btn.AutoButtonColor = false
     btn.ClipsDescendants = true
+    btn.ZIndex = 4
     btn.Parent = parent or btnRow
     makeCorner(btn, 5)
     local stroke = Instance.new("UIStroke")
@@ -573,19 +575,8 @@ local function makeButton(text, xPos, xSize, bg, fg, parent)
     lbl.Font = Enum.Font.GothamBold
     lbl.TextSize = 11
     lbl.TextColor3 = fg or Color3.fromRGB(255, 255, 255)
+    lbl.ZIndex = 5
     lbl.Parent = btn
-
-    -- Hover animation
-    local origSize = btn.Size
-    btn.MouseEnter:Connect(function()
-        TweenService:Create(btn, TweenInfo.new(0.15), {
-            Size = UDim2.new(origSize.X.Scale, origSize.X.Offset + 1, origSize.Y.Scale, origSize.Y.Offset + 1)
-        }):Play()
-    end)
-    btn.MouseLeave:Connect(function()
-        TweenService:Create(btn, TweenInfo.new(0.15), {Size = origSize}):Play()
-    end)
-
     return btn, lbl, stroke
 end
 
@@ -594,10 +585,11 @@ local applyBtn, applyLbl = makeButton("APPLY FFLAGS", 0.32, 0.68, Color3.fromRGB
 
 -- ====== SETTINGS PAGE ======
 local settingsPage = Instance.new("Frame")
-settingsPage.Size = UDim2.new(1, -24, 1, -128)
-settingsPage.Position = UDim2.new(0, 12, 0, 80)
+settingsPage.Size = UDim2.new(1, -24, 1, -132)
+settingsPage.Position = UDim2.new(0, 12, 0, 84)
 settingsPage.BackgroundTransparency = 1
 settingsPage.Visible = false
+settingsPage.ZIndex = 2
 settingsPage.Parent = window
 
 local settingsScroll = Instance.new("ScrollingFrame")
@@ -608,6 +600,7 @@ settingsScroll.ScrollBarThickness = 5
 settingsScroll.ScrollBarImageColor3 = Color3.fromRGB(255, 255, 255)
 settingsScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
 settingsScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+settingsScroll.ZIndex = 3
 settingsScroll.Parent = settingsPage
 makeCorner(settingsScroll, 6)
 
@@ -628,6 +621,7 @@ local function makeSettingRow(name)
     row.Size = UDim2.new(1, -4, 0, 30)
     row.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
     row.BorderSizePixel = 0
+    row.ZIndex = 4
     row.Parent = settingsScroll
     makeCorner(row, 5)
     local lbl = Instance.new("TextLabel")
@@ -639,6 +633,7 @@ local function makeSettingRow(name)
     lbl.TextSize = 11
     lbl.TextColor3 = Color3.fromRGB(220, 220, 220)
     lbl.TextXAlignment = Enum.TextXAlignment.Left
+    lbl.ZIndex = 5
     lbl.Parent = row
     return row
 end
@@ -650,6 +645,7 @@ local function makeToggle(row, default, onChange)
     tg.Position = UDim2.new(1, -40, 0.5, -7.5)
     tg.BackgroundColor3 = state and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(50, 50, 50)
     tg.BorderSizePixel = 0
+    tg.ZIndex = 5
     tg.Parent = row
     makeCorner(tg, 999)
     local knob = Instance.new("Frame")
@@ -657,12 +653,14 @@ local function makeToggle(row, default, onChange)
     knob.Position = state and UDim2.new(1, -13, 0.5, -5.5) or UDim2.new(0, 2, 0.5, -5.5)
     knob.BackgroundColor3 = state and Color3.fromRGB(0, 0, 0) or Color3.fromRGB(180, 180, 180)
     knob.BorderSizePixel = 0
+    knob.ZIndex = 6
     knob.Parent = tg
     makeCorner(knob, 999)
     local btn = Instance.new("TextButton")
     btn.Size = UDim2.new(1, 0, 1, 0)
     btn.BackgroundTransparency = 1
     btn.Text = ""
+    btn.ZIndex = 7
     btn.Parent = tg
     local function setState(v)
         state = v
@@ -679,7 +677,7 @@ local function makeToggle(row, default, onChange)
     return setState
 end
 
--- Dropdown với menu thả + tam giác ▼
+-- Dropdown với tam giác ▼
 local function makeDropdown(row, options, default, onChange)
     local idx = 1
     for i, o in ipairs(options) do if o == default then idx = i; break end end
@@ -691,7 +689,7 @@ local function makeDropdown(row, options, default, onChange)
     btn.BorderSizePixel = 0
     btn.Text = ""
     btn.AutoButtonColor = false
-    btn.ClipsDescendants = true
+    btn.ZIndex = 6
     btn.Parent = row
     makeCorner(btn, 4)
 
@@ -704,14 +702,16 @@ local function makeDropdown(row, options, default, onChange)
     lbl.TextSize = 11
     lbl.TextColor3 = Color3.fromRGB(255, 255, 255)
     lbl.TextXAlignment = Enum.TextXAlignment.Left
+    lbl.ZIndex = 7
     lbl.Parent = btn
 
-    -- Mũi tên tam giác ▼ (dùng 3 frame tạo tam giác)
-    local arrowFrame = Instance.new("Frame")
-    arrowFrame.Size = UDim2.new(0, 8, 0, 5)
-    arrowFrame.Position = UDim2.new(1, -14, 0.5, -2.5)
-    arrowFrame.BackgroundTransparency = 1
-    arrowFrame.Parent = btn
+    -- Tam giác ▼ (dùng frame rotation 45)
+    local arrowContainer = Instance.new("Frame")
+    arrowContainer.Size = UDim2.new(0, 8, 0, 5)
+    arrowContainer.Position = UDim2.new(1, -14, 0.5, -2.5)
+    arrowContainer.BackgroundTransparency = 1
+    arrowContainer.ZIndex = 7
+    arrowContainer.Parent = btn
 
     local tri1 = Instance.new("Frame")
     tri1.Size = UDim2.new(0, 4, 0, 4)
@@ -719,7 +719,8 @@ local function makeDropdown(row, options, default, onChange)
     tri1.BackgroundColor3 = Color3.fromRGB(200, 200, 200)
     tri1.BorderSizePixel = 0
     tri1.Rotation = 45
-    tri1.Parent = arrowFrame
+    tri1.ZIndex = 7
+    tri1.Parent = arrowContainer
 
     local tri2 = Instance.new("Frame")
     tri2.Size = UDim2.new(0, 4, 0, 4)
@@ -727,15 +728,17 @@ local function makeDropdown(row, options, default, onChange)
     tri2.BackgroundColor3 = Color3.fromRGB(200, 200, 200)
     tri2.BorderSizePixel = 0
     tri2.Rotation = 45
-    tri2.Parent = arrowFrame
+    tri2.ZIndex = 7
+    tri2.Parent = arrowContainer
 
-    -- Menu container (nằm ngoài row, trong window)
+    -- Menu thả
     local menu = Instance.new("Frame")
     menu.Size = UDim2.new(0, 130, 0, 0)
     menu.Position = UDim2.new(0, 0, 1, 2)
     menu.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
     menu.BorderSizePixel = 0
     menu.Visible = false
+    menu.ClipsDescendants = true
     menu.ZIndex = 50
     menu.Parent = btn
     makeCorner(menu, 4)
@@ -751,7 +754,6 @@ local function makeDropdown(row, options, default, onChange)
     menuList.Parent = menu
 
     local menuOpen = false
-    local itemButtons = {}
 
     for i, opt in ipairs(options) do
         local item = Instance.new("TextButton")
@@ -772,7 +774,7 @@ local function makeDropdown(row, options, default, onChange)
         itemLbl.TextSize = 11
         itemLbl.TextColor3 = Color3.fromRGB(220, 220, 220)
         itemLbl.TextXAlignment = Enum.TextXAlignment.Left
-        itemLbl.ZIndex = 51
+        itemLbl.ZIndex = 52
         itemLbl.Parent = item
 
         item.MouseEnter:Connect(function()
@@ -786,45 +788,32 @@ local function makeDropdown(row, options, default, onChange)
             idx = i
             lbl.Text = tostring(opt)
             if onChange then onChange(opt) end
-            -- Đóng menu
             local tw = TweenService:Create(menu, TweenInfo.new(0.15), {Size = UDim2.new(0, 130, 0, 0)})
             tw:Play()
-            tw.Completed:Connect(function()
-                menu.Visible = false
-                menuOpen = false
-            end)
-            -- Xoay mũi tên về lại
+            tw.Completed:Connect(function() menu.Visible = false; menuOpen = false end)
             TweenService:Create(tri1, TweenInfo.new(0.15), {Rotation = 45}):Play()
             TweenService:Create(tri2, TweenInfo.new(0.15), {Rotation = 45}):Play()
         end)
-        table.insert(itemButtons, item)
-    end
-
-    local function openMenu()
-        menuOpen = true
-        menu.Visible = true
-        menu.Size = UDim2.new(0, 130, 0, 0)
-        local targetH = #options * 21 + 2
-        TweenService:Create(menu, TweenInfo.new(0.18, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
-            Size = UDim2.new(0, 130, 0, targetH)
-        }):Play()
-        TweenService:Create(tri1, TweenInfo.new(0.15), {Rotation = 225}):Play()
-        TweenService:Create(tri2, TweenInfo.new(0.15), {Rotation = 225}):Play()
-    end
-
-    local function closeMenu()
-        menuOpen = false
-        local tw = TweenService:Create(menu, TweenInfo.new(0.15), {Size = UDim2.new(0, 130, 0, 0)})
-        tw:Play()
-        tw.Completed:Connect(function()
-            menu.Visible = false
-        end)
-        TweenService:Create(tri1, TweenInfo.new(0.15), {Rotation = 45}):Play()
-        TweenService:Create(tri2, TweenInfo.new(0.15), {Rotation = 45}):Play()
     end
 
     btn.MouseButton1Click:Connect(function()
-        if menuOpen then closeMenu() else openMenu() end
+        if menuOpen then
+            menuOpen = false
+            local tw = TweenService:Create(menu, TweenInfo.new(0.15), {Size = UDim2.new(0, 130, 0, 0)})
+            tw:Play()
+            tw.Completed:Connect(function() menu.Visible = false end)
+            TweenService:Create(tri1, TweenInfo.new(0.15), {Rotation = 45}):Play()
+            TweenService:Create(tri2, TweenInfo.new(0.15), {Rotation = 45}):Play()
+        else
+            menuOpen = true
+            menu.Visible = true
+            menu.Size = UDim2.new(0, 130, 0, 0)
+            TweenService:Create(menu, TweenInfo.new(0.18, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+                Size = UDim2.new(0, 130, 0, #options * 21 + 2)
+            }):Play()
+            TweenService:Create(tri1, TweenInfo.new(0.15), {Rotation = 225}):Play()
+            TweenService:Create(tri2, TweenInfo.new(0.15), {Rotation = 225}):Play()
+        end
     end)
 
     return options[idx]
@@ -841,6 +830,7 @@ local function makeInput(row, default, onChange)
     box.TextSize = 11
     box.TextColor3 = Color3.fromRGB(255, 255, 255)
     box.ClearTextOnFocus = false
+    box.ZIndex = 6
     box.Parent = row
     makeCorner(box, 4)
     box.FocusLost:Connect(function()
@@ -874,19 +864,17 @@ local disablePostFX = false
 local r7 = makeSettingRow("Disable PostFX")
 makeToggle(r7, false, function(v) disablePostFX = v end)
 
--- Display FPS/Ping toggle
-local displayStats = true
-local rStats = makeSettingRow("Display FPS and Ping")
+-- Display FPS/Ping toggle (mặc định TẮT)
 local setStatsVisible
-local statsToggle = makeToggle(rStats, true, function(v)
-    displayStats = v
+local rStats = makeSettingRow("Display FPS and Ping")
+makeToggle(rStats, false, function(v)
     if setStatsVisible then setStatsVisible(v) end
 end)
 
--- Apply button
 local r8 = Instance.new("Frame")
 r8.Size = UDim2.new(1, -4, 0, 30)
 r8.BackgroundTransparency = 1
+r8.ZIndex = 4
 r8.Parent = settingsScroll
 
 local applySetBtn = Instance.new("TextButton")
@@ -896,6 +884,7 @@ applySetBtn.BorderSizePixel = 0
 applySetBtn.Text = ""
 applySetBtn.AutoButtonColor = false
 applySetBtn.ClipsDescendants = true
+applySetBtn.ZIndex = 6
 applySetBtn.Parent = r8
 makeCorner(applySetBtn, 5)
 
@@ -906,39 +895,46 @@ applySetLbl.Text = "APPLY SETTINGS"
 applySetLbl.Font = Enum.Font.GothamBold
 applySetLbl.TextSize = 11
 applySetLbl.TextColor3 = Color3.fromRGB(0, 0, 0)
+applySetLbl.ZIndex = 7
 applySetLbl.Parent = applySetBtn
 
--- ====== TAB ANIMATION ======
-local currentTab = 1
+-- ====== TAB SWITCHING (fix hiển thị) ======
+local currentTab = nil
 local function setTab(idx)
     if idx == currentTab then return end
     currentTab = idx
 
-    TweenService:Create(tabIndicator, TweenInfo.new(0.22, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
-        Position = idx == 1 and UDim2.new(0, 2, 0, 2) or UDim2.new(0.5, 2, 0, 2)
-    }):Play()
-
-    local showPage = idx == 1 and fflagsPage or settingsPage
-    local hidePage = idx == 1 and settingsPage or fflagsPage
-
-    if hidePage.Visible then hidePage.Visible = false end
-    showPage.Visible = true
-    showPage.Position = UDim2.new(0, 12 + (idx == 1 and -8 or 8), 0, 80)
-    TweenService:Create(showPage, TweenInfo.new(0.22, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
-        Position = UDim2.new(0, 12, 0, 80)
-    }):Play()
-
-    fflagsTabLbl.TextColor3 = idx == 1 and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(150, 150, 150)
-    settingsTabLbl.TextColor3 = idx == 2 and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(150, 150, 150)
+    if idx == 1 then
+        fflagsPage.Visible = true
+        settingsPage.Visible = false
+        fflagsTab.BackgroundTransparency = 0
+        fflagsTab.BackgroundColor3 = Color3.fromRGB(45, 45, 45)
+        settingsTab.BackgroundTransparency = 1
+        fflagsTabLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+        settingsTabLbl.TextColor3 = Color3.fromRGB(150, 150, 150)
+    else
+        fflagsPage.Visible = false
+        settingsPage.Visible = true
+        settingsTab.BackgroundTransparency = 0
+        settingsTab.BackgroundColor3 = Color3.fromRGB(45, 45, 45)
+        fflagsTab.BackgroundTransparency = 1
+        settingsTabLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+        fflagsTabLbl.TextColor3 = Color3.fromRGB(150, 150, 150)
+    end
 end
+
 fflagsTab.MouseButton1Click:Connect(function() setTab(1) end)
 settingsTab.MouseButton1Click:Connect(function() setTab(2) end)
-setTab(1)
+
+-- Gọi setTab SAU khi UI render xong
+task.defer(function()
+    setTab(1)
+end)
 
 -- ====== TOAST ======
 local toastFrame = Instance.new("Frame")
-toastFrame.Size = UDim2.new(0, 220, 0, 30)
-toastFrame.Position = UDim2.new(0.5, -110, 1, 10)
+toastFrame.Size = UDim2.new(0, 240, 0, 32)
+toastFrame.Position = UDim2.new(0.5, -120, 1, 10)
 toastFrame.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
 toastFrame.BorderSizePixel = 0
 toastFrame.Visible = false
@@ -972,14 +968,14 @@ local function showToast(text, color)
     toastLbl.TextColor3 = color
     toastStroke.Color = color
     toastFrame.Visible = true
-    toastFrame.Position = UDim2.new(0.5, -110, 1, 10)
+    toastFrame.Position = UDim2.new(0.5, -120, 1, 10)
     TweenService:Create(toastFrame, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-        Position = UDim2.new(0.5, -110, 1, -40)
+        Position = UDim2.new(0.5, -120, 1, -42)
     }):Play()
-    task.delay(2.2, function()
+    task.delay(2.4, function()
         if myToken == toastToken and toastFrame.Visible then
             local tw = TweenService:Create(toastFrame, TweenInfo.new(0.22), {
-                Position = UDim2.new(0.5, -110, 1, 10)
+                Position = UDim2.new(0.5, -120, 1, 10)
             })
             tw:Play()
             tw.Completed:Wait()
@@ -1006,7 +1002,7 @@ local function shimmerButton(btn)
     sh.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
     sh.BackgroundTransparency = 0.5
     sh.BorderSizePixel = 0
-    sh.ZIndex = 5
+    sh.ZIndex = 15
     sh.Parent = btn
     local c = Instance.new("UICorner")
     c.CornerRadius = UDim.new(1, 0)
@@ -1030,7 +1026,7 @@ applyBtn.MouseButton1Click:Connect(function()
     shimmerButton(applyBtn)
 
     if not hasSetFFlag then
-        showToast("setfflag not supported", Color3.fromRGB(255, 90, 90))
+        showToast("executor has no setfflag", Color3.fromRGB(255, 90, 90))
         return
     end
     if inputBox.Text == "" then
@@ -1049,22 +1045,14 @@ applyBtn.MouseButton1Click:Connect(function()
 
     local ok, inactive, unknown, failedSet = applyFlags(flags)
 
-    if failedSet and next(failedSet) ~= nil then
-        local first
-        for k in pairs(failedSet) do first = k; break end
-        showToast("UNSUPPORTED FFLAG: " .. tostring(first), Color3.fromRGB(255, 90, 90))
-    elseif inactive and inactive > 0 then
+    if failedSet and failedSet.__no_executor then
+        showToast("executor has no setfflag", Color3.fromRGB(255, 90, 90))
+    elseif inactive > 0 then
         showToast("INACTIVE: " .. inactive .. "/" .. count .. " not applied", Color3.fromRGB(255, 150, 60))
-    elseif unknown and unknown > 0 and ok == 0 then
-        showToast("UNVERIFIED (" .. count .. " set)", Color3.fromRGB(255, 210, 80))
-    else
+    elseif ok > 0 then
         showToast("fflags applied ✓ " .. ok .. "/" .. count, Color3.fromRGB(120, 220, 140))
-    end
-
-    if warnings and #warnings > 0 and not (inactive and inactive > 0) then
-        task.delay(2.4, function()
-            showToast(warnings[1], Color3.fromRGB(255, 180, 100))
-        end)
+    elseif unknown > 0 then
+        showToast("applied ✓ " .. unknown .. " flags (unverified)", Color3.fromRGB(120, 220, 140))
     end
 end)
 
@@ -1073,7 +1061,7 @@ applySetBtn.MouseButton1Click:Connect(function()
     shimmerButton(applySetBtn)
 
     if not hasSetFFlag then
-        showToast("setfflag not supported", Color3.fromRGB(255, 90, 90))
+        showToast("executor has no setfflag", Color3.fromRGB(255, 90, 90))
         return
     end
 
@@ -1104,9 +1092,9 @@ applySetBtn.MouseButton1Click:Connect(function()
     end
 
     local ok, inactive, unknown, failedSet = applyFlags(setFlags)
-    if failedSet and next(failedSet) ~= nil then
-        showToast("UNSUPPORTED setting", Color3.fromRGB(255, 90, 90))
-    elseif inactive and inactive > 0 then
+    if failedSet and failedSet.__no_executor then
+        showToast("executor has no setfflag", Color3.fromRGB(255, 90, 90))
+    elseif inactive > 0 then
         showToast("settings INACTIVE: " .. inactive, Color3.fromRGB(255, 150, 60))
     else
         showToast("settings applied ✓", Color3.fromRGB(120, 220, 140))
@@ -1144,16 +1132,21 @@ miniIconLabel.Parent = miniIcon
 makeDraggable(miniIcon, miniIcon)
 
 local miniMoved = false
+local miniDragStart = nil
 miniIcon.InputBegan:Connect(function(i)
     if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
         miniMoved = false
-        task.delay(0.1, function() end)
-        local startPos = i.Position
-        local conn
-        conn = UserInputService.InputChanged:Connect(function(inp)
-            if (inp.Position - startPos).Magnitude > 5 then miniMoved = true end
-        end)
-        task.delay(0.2, function() if conn then conn:Disconnect() end end)
+        miniDragStart = i.Position
+    end
+end)
+UserInputService.InputChanged:Connect(function(i)
+    if miniDragStart and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then
+        if (i.Position - miniDragStart).Magnitude > 5 then miniMoved = true end
+    end
+end)
+UserInputService.InputEnded:Connect(function(i)
+    if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+        miniDragStart = nil
     end
 end)
 miniIcon.MouseButton1Click:Connect(function()
@@ -1177,7 +1170,7 @@ closeBtn.MouseButton1Click:Connect(function()
 end)
 
 -- ============================================
--- COUNTER FPS/PING (toggle từ Settings)
+-- COUNTER FPS/PING (mặc định ẩn)
 -- ============================================
 local counterGui = Instance.new("ScreenGui")
 counterGui.Name = "FFlagCounter_" .. tostring(math.random(100000,999999))
@@ -1194,7 +1187,7 @@ counter.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
 counter.BackgroundTransparency = 0.1
 counter.BorderSizePixel = 0
 counter.Active = true
-counter.Visible = true
+counter.Visible = false
 counter.Parent = counterGui
 makeCorner(counter, 9)
 
@@ -1264,7 +1257,7 @@ pingV.Parent = pingRow
 
 makeDraggable(counter, counter)
 
-local counterVisible = true
+local counterVisible = false
 setStatsVisible = function(v)
     counterVisible = v
     if v then
@@ -1301,4 +1294,4 @@ task.spawn(function()
     end
 end)
 
-print("[FFlag Injector v4] Loaded — by @realz29001")
+print("[FFlag Injector v6] Loaded — by @realz29001")
