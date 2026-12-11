@@ -1,5 +1,6 @@
 -- ============================================
--- FFlag Injector v7 — by @realz29001
+-- FFlag Injector v8 — by @realz29001
+-- DEBUG BUILD
 -- ============================================
 
 local Players           = game:GetService("Players")
@@ -22,6 +23,17 @@ end)
 local hasSetFFlag = pcall(function() return setfflag ~= nil end) and setfflag ~= nil
 local hasGetFFlag = pcall(function() return getfflag ~= nil end) and getfflag ~= nil
 
+-- ===== DEBUG =====
+print("========================================")
+print("[FFlag Injector v8] DEBUG INFO")
+print("setfflag exists:", hasSetFFlag)
+print("getfflag exists:", hasGetFFlag)
+if hasGetFFlag then
+    local testRead = pcall(function() return getfflag("FIntRenderShadowIntensity") end)
+    print("getfflag('FIntRenderShadowIntensity') readable:", testRead)
+end
+print("========================================")
+
 local viewport = workspace.CurrentCamera.ViewportSize
 local scaleFactor = math.clamp(viewport.Y / 900, 0.65, 1.15)
 
@@ -33,6 +45,19 @@ local function makeCorner(parent, radius)
     c.CornerRadius = UDim.new(0, radius or 8)
     c.Parent = parent
     return c
+end
+
+-- Chuẩn hoá value: boolean → "True"/"False", number → string, string → giữ nguyên
+local function normalizeValue(v)
+    if type(v) == "boolean" then
+        return v and "True" or "False"
+    elseif type(v) == "number" then
+        if v == math.floor(v) then
+            return tostring(math.floor(v))
+        end
+        return tostring(v)
+    end
+    return tostring(v)
 end
 
 local function makeIconBtn(parent, glyph, sizePx, posUDim2, color, bgColor)
@@ -116,24 +141,22 @@ local function isValidFFlagKey(k)
 end
 
 local function parseInput(input)
-    if not input or input == "" then return nil, "Input is empty", {} end
-    local warnings = {}
+    if not input or input == "" then return nil, "Input is empty" end
     local trimmed = input:gsub("^%s+", ""):gsub("%s+$", "")
 
     if trimmed:sub(1, 1) == "{" then
         local ok, decoded = pcall(function() return HttpService:JSONDecode(trimmed) end)
-        if not ok then return nil, "Invalid JSON format", {} end
-        if type(decoded) ~= "table" then return nil, "JSON root must be { }", {} end
+        if not ok then return nil, "Invalid JSON format" end
+        if type(decoded) ~= "table" then return nil, "JSON root must be { }" end
         local result = {}
         for k, v in pairs(decoded) do
             local key = tostring(k)
             if isValidFFlagKey(key) then
-                local val = tostring(v)
-                if val ~= "" and val ~= "nil" then result[key] = val end
+                result[key] = normalizeValue(v)
             end
         end
-        if next(result) == nil then return nil, "No valid FFlag keys", warnings end
-        return result, nil, warnings
+        if next(result) == nil then return nil, "No valid FFlag keys" end
+        return result
     end
 
     local result = {}
@@ -155,11 +178,10 @@ local function parseInput(input)
         end
     end
     if #badLines > 0 then
-        local preview = table.concat(badLines, ", ", 1, math.min(#badLines, 5))
-        return nil, "Invalid line(s): " .. preview, warnings
+        return nil, "Invalid line(s): " .. table.concat(badLines, ", ", 1, math.min(#badLines, 5))
     end
-    if next(result) == nil then return nil, "No valid FFlag keys", warnings end
-    return result, nil, warnings
+    if next(result) == nil then return nil, "No valid FFlag keys" end
+    return result
 end
 
 local function valuesMatch(a, b)
@@ -169,24 +191,41 @@ local function valuesMatch(a, b)
     return tostring(a):lower() == tostring(b):lower()
 end
 
--- Trả về: ok, inactive, unknown, results (chi tiết từng flag)
+-- Apply — debug chi tiết
 local function applyFlags(flagsTable)
-    if not hasSetFFlag then return 0, 0, 0, {}, {} end
+    if not hasSetFFlag then
+        print("[APPLY] setfflag not available")
+        return 0, 0, 0, {}
+    end
 
     local keys = {}
     local results = {}
+
+    print("[APPLY] Starting apply of " .. tostring((function()
+        local c = 0; for _ in pairs(flagsTable) do c = c + 1 end; return c
+    end)()) .. " flags")
+
     for k, v in pairs(flagsTable) do
         table.insert(keys, k)
         local setOk = pcall(function() setfflag(k, tostring(v)) end)
         results[k] = { set = setOk, expected = tostring(v), actual = nil }
+        if not setOk then
+            print("[APPLY] setfflag FAILED for " .. k)
+        end
+    end
+
+    -- Đợi engine apply flag — 3 Heartbeat frames
+    for i = 1, 3 do
+        RunService.Heartbeat:Wait()
     end
 
     if not hasGetFFlag then
-        return #keys, 0, #keys, results, {}
+        print("[APPLY] No getfflag — cannot verify. Trusting setfflag.")
+        return #keys, 0, #keys, results
     end
 
-    task.wait(0.15)
     local ok, inactive, unknown = 0, 0, 0
+    local inactiveList = {}
     for _, k in ipairs(keys) do
         local expected = tostring(flagsTable[k])
         local readOk, actual = pcall(function() return getfflag(k) end)
@@ -196,113 +235,35 @@ local function applyFlags(flagsTable)
         elseif valuesMatch(tostring(actual), expected) then
             ok = ok + 1
         else
+            -- Thử set lại
+            print("[APPLY] Retry " .. k .. " (expected=" .. expected .. ", got=" .. tostring(actual) .. ")")
             pcall(function() setfflag(k, expected) end)
-            task.wait(0.02)
+            RunService.Heartbeat:Wait()
             local readOk2, actual2 = pcall(function() return getfflag(k) end)
             results[k].actual = actual2
             if readOk2 and valuesMatch(tostring(actual2), expected) then
                 ok = ok + 1
             else
                 inactive = inactive + 1
+                table.insert(inactiveList, { k = k, expected = expected, actual = tostring(actual2) })
+                print("[APPLY] INACTIVE " .. k .. ": expected=" .. expected .. ", actual=" .. tostring(actual2))
             end
         end
     end
-    return ok, inactive, unknown, results, {}
+    print("[APPLY] Result: ok=" .. ok .. " inactive=" .. inactive .. " unknown=" .. unknown)
+    return ok, inactive, unknown, results, inactiveList
 end
 
 -- ============================================
--- LOADER (tạo trước, destroy trước khi tạo main)
--- ============================================
-local loaderGui = Instance.new("ScreenGui")
-loaderGui.Name = "FFLagLoader_" .. tostring(math.random(100000,999999))
-loaderGui.ResetOnSpawn = false
-loaderGui.IgnoreGuiInset = true
-loaderGui.DisplayOrder = 2147483647
-loaderGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-pcall(function() loaderGui.Parent = uiParent end)
-
-local loaderBackdrop = Instance.new("Frame")
-loaderBackdrop.Size = UDim2.new(1, 0, 1, 0)
-loaderBackdrop.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
-loaderBackdrop.BackgroundTransparency = 0.5
-loaderBackdrop.BorderSizePixel = 0
-loaderBackdrop.ZIndex = 1
-loaderBackdrop.Parent = loaderGui
-
-local loaderCard = Instance.new("Frame")
-loaderCard.Size = UDim2.new(0, 260, 0, 84)
-loaderCard.Position = UDim2.new(0.5, -130, 0.5, -42)
-loaderCard.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
-loaderCard.BorderSizePixel = 0
-loaderCard.ZIndex = 2
-loaderCard.Parent = loaderGui
-makeCorner(loaderCard, 10)
-
-local loaderScale = Instance.new("UIScale")
-loaderScale.Scale = 0.85
-loaderScale.Parent = loaderCard
-TweenService:Create(loaderScale, TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-    Scale = 1
-}):Play()
-
-local loaderStroke = Instance.new("UIStroke")
-loaderStroke.Thickness = 1
-loaderStroke.Color = Color3.fromRGB(255, 255, 255)
-loaderStroke.Transparency = 0.5
-loaderStroke.Parent = loaderCard
-
-local loaderTitle = Instance.new("TextLabel")
-loaderTitle.Size = UDim2.new(1, -24, 0, 16)
-loaderTitle.Position = UDim2.new(0, 12, 0, 12)
-loaderTitle.BackgroundTransparency = 1
-loaderTitle.Text = "FFlag Injector"
-loaderTitle.Font = Enum.Font.GothamBold
-loaderTitle.TextSize = 13
-loaderTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
-loaderTitle.TextXAlignment = Enum.TextXAlignment.Left
-loaderTitle.ZIndex = 3
-loaderTitle.Parent = loaderCard
-
-local loaderCredit = Instance.new("TextLabel")
-loaderCredit.Size = UDim2.new(1, -24, 0, 12)
-loaderCredit.Position = UDim2.new(0, 12, 0, 30)
-loaderCredit.BackgroundTransparency = 1
-loaderCredit.Text = "by @realz29001"
-loaderCredit.Font = Enum.Font.Gotham
-loaderCredit.TextSize = 10
-loaderCredit.TextColor3 = Color3.fromRGB(150, 150, 150)
-loaderCredit.TextXAlignment = Enum.TextXAlignment.Left
-loaderCredit.ZIndex = 3
-loaderCredit.Parent = loaderCard
-
-local loaderBarBg = Instance.new("Frame")
-loaderBarBg.Size = UDim2.new(1, -24, 0, 3)
-loaderBarBg.Position = UDim2.new(0, 12, 0, 56)
-loaderBarBg.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
-loaderBarBg.BorderSizePixel = 0
-loaderBarBg.ClipsDescendants = true
-loaderBarBg.ZIndex = 3
-loaderBarBg.Parent = loaderCard
-makeCorner(loaderBarBg, 999)
-
-local loaderBarFill = Instance.new("Frame")
-loaderBarFill.Size = UDim2.new(0, 0, 1, 0)
-loaderBarFill.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-loaderBarFill.BorderSizePixel = 0
-loaderBarFill.ZIndex = 4
-loaderBarFill.Parent = loaderBarBg
-makeCorner(loaderBarFill, 999)
-
--- ============================================
--- BUILD MAIN GUI — định nghĩa hàm, gọi sau loader
+-- BUILD MAIN GUI (KHÔNG auto-apply)
 -- ============================================
 local function buildMainGui()
     local mainGui = Instance.new("ScreenGui")
-    mainGui.Name = "FFlagInjectorV7_" .. tostring(math.random(100000,999999))
+    mainGui.Name = "FFlagInjector_" .. tostring(math.random(100000,999999))
     mainGui.ResetOnSpawn = false
     mainGui.IgnoreGuiInset = true
-    mainGui.DisplayOrder = 2147483646
-    mainGui.ZIndexBehavior = Enum.ZIndexBehavior.Global
+    mainGui.DisplayOrder = 999999
+    mainGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
     pcall(function() mainGui.Parent = uiParent end)
 
     local window = Instance.new("Frame")
@@ -312,6 +273,7 @@ local function buildMainGui()
     window.BackgroundTransparency = 0.05
     window.BorderSizePixel = 0
     window.Active = true
+    window.ZIndex = 1
     window.Parent = mainGui
     makeCorner(window, 10)
 
@@ -334,7 +296,7 @@ local function buildMainGui()
     titleBar.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
     titleBar.BorderSizePixel = 0
     titleBar.Active = true
-    titleBar.ZIndex = 5
+    titleBar.ZIndex = 10
     titleBar.Parent = window
     makeCorner(titleBar, 10)
 
@@ -343,7 +305,7 @@ local function buildMainGui()
     titleFix.Position = UDim2.new(0, 0, 1, -10)
     titleFix.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
     titleFix.BorderSizePixel = 0
-    titleFix.ZIndex = 5
+    titleFix.ZIndex = 10
     titleFix.Parent = titleBar
 
     local titleText = Instance.new("TextLabel")
@@ -355,7 +317,7 @@ local function buildMainGui()
     titleText.TextSize = 14
     titleText.TextColor3 = Color3.fromRGB(255, 255, 255)
     titleText.TextXAlignment = Enum.TextXAlignment.Left
-    titleText.ZIndex = 6
+    titleText.ZIndex = 11
     titleText.Parent = titleBar
 
     local betaBadge = Instance.new("Frame")
@@ -363,7 +325,7 @@ local function buildMainGui()
     betaBadge.Position = UDim2.new(0, 142, 0.5, -7.5)
     betaBadge.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
     betaBadge.BorderSizePixel = 0
-    betaBadge.ZIndex = 6
+    betaBadge.ZIndex = 11
     betaBadge.Parent = titleBar
     makeCorner(betaBadge, 999)
 
@@ -374,7 +336,7 @@ local function buildMainGui()
     betaLabel.Font = Enum.Font.GothamBold
     betaLabel.TextSize = 9
     betaLabel.TextColor3 = Color3.fromRGB(0, 0, 0)
-    betaLabel.ZIndex = 6
+    betaLabel.ZIndex = 11
     betaLabel.Parent = betaBadge
 
     local credit = Instance.new("TextLabel")
@@ -386,11 +348,11 @@ local function buildMainGui()
     credit.TextSize = 10
     credit.TextColor3 = Color3.fromRGB(140, 140, 140)
     credit.TextXAlignment = Enum.TextXAlignment.Left
-    credit.ZIndex = 6
+    credit.ZIndex = 11
     credit.Parent = titleBar
 
-    local minimizeBtn, _ = makeIconBtn(titleBar, "–", 24, UDim2.new(1, -60, 0.5, -12), Color3.fromRGB(230, 230, 230), Color3.fromRGB(40, 40, 40))
-    local closeBtn, _ = makeIconBtn(titleBar, "✕", 24, UDim2.new(1, -32, 0.5, -12), Color3.fromRGB(255, 255, 255), Color3.fromRGB(40, 40, 40))
+    local minimizeBtn = makeIconBtn(titleBar, "–", 24, UDim2.new(1, -60, 0.5, -12), Color3.fromRGB(230, 230, 230), Color3.fromRGB(40, 40, 40))
+    local closeBtn = makeIconBtn(titleBar, "✕", 24, UDim2.new(1, -32, 0.5, -12), Color3.fromRGB(255, 255, 255), Color3.fromRGB(40, 40, 40))
 
     makeDraggable(window, titleBar)
 
@@ -400,7 +362,7 @@ local function buildMainGui()
     tabsBar.Position = UDim2.new(0, 12, 0, 46)
     tabsBar.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
     tabsBar.BorderSizePixel = 0
-    tabsBar.ZIndex = 3
+    tabsBar.ZIndex = 5
     tabsBar.Parent = window
     makeCorner(tabsBar, 6)
 
@@ -413,7 +375,7 @@ local function buildMainGui()
         tab.BorderSizePixel = 0
         tab.Text = ""
         tab.AutoButtonColor = false
-        tab.ZIndex = 10
+        tab.ZIndex = 6
         tab.Parent = tabsBar
         makeCorner(tab, 4)
         local lbl = Instance.new("TextLabel")
@@ -423,7 +385,7 @@ local function buildMainGui()
         lbl.Font = Enum.Font.GothamBold
         lbl.TextSize = 11
         lbl.TextColor3 = Color3.fromRGB(150, 150, 150)
-        lbl.ZIndex = 11
+        lbl.ZIndex = 7
         lbl.Parent = tab
         return tab, lbl
     end
@@ -431,12 +393,12 @@ local function buildMainGui()
     local fflagsTab, fflagsTabLbl = makeTab("FFLAGS", 0, 0.5)
     local settingsTab, settingsTabLbl = makeTab("SETTINGS", 0.5, 0.5)
 
-    -- FFLAGS page
+    -- FFLAGS page — Visible = TRUE ngay từ đầu
     local fflagsPage = Instance.new("Frame")
     fflagsPage.Size = UDim2.new(1, -24, 1, -132)
     fflagsPage.Position = UDim2.new(0, 12, 0, 84)
     fflagsPage.BackgroundTransparency = 1
-    fflagsPage.Visible = false
+    fflagsPage.Visible = true
     fflagsPage.ZIndex = 2
     fflagsPage.Parent = window
 
@@ -478,16 +440,8 @@ local function buildMainGui()
     inputBox.TextWrapped = true
     inputBox.MultiLine = true
     inputBox.ClearTextOnFocus = false
-    inputBox.ZIndex = 3
+    inputBox.ZIndex = 4
     inputBox.Parent = inputScroll
-
-    local function updateCanvas()
-        local lineCount = 1
-        for _ in inputBox.Text:gmatch("\n") do lineCount = lineCount + 1 end
-        inputScroll.CanvasSize = UDim2.new(0, 0, 0, math.max(inputScroll.AbsoluteSize.Y - 12, lineCount * 16 + 20))
-    end
-    inputBox:GetPropertyChangedSignal("Text"):Connect(updateCanvas)
-    task.defer(updateCanvas)
 
     local btnRow = Instance.new("Frame")
     btnRow.Size = UDim2.new(1, 0, 0, 28)
@@ -505,7 +459,7 @@ local function buildMainGui()
         btn.Text = ""
         btn.AutoButtonColor = false
         btn.ClipsDescendants = true
-        btn.ZIndex = 4
+        btn.ZIndex = 5
         btn.Parent = parent or btnRow
         makeCorner(btn, 5)
         local stroke = Instance.new("UIStroke")
@@ -520,9 +474,9 @@ local function buildMainGui()
         lbl.Font = Enum.Font.GothamBold
         lbl.TextSize = 11
         lbl.TextColor3 = fg or Color3.fromRGB(255, 255, 255)
-        lbl.ZIndex = 5
+        lbl.ZIndex = 6
         lbl.Parent = btn
-        return btn, lbl, stroke
+        return btn, lbl
     end
 
     local clearBtn = makeButton("CLEAR", 0, 0.32, Color3.fromRGB(25, 25, 25), Color3.fromRGB(255, 255, 255))
@@ -622,129 +576,6 @@ local function buildMainGui()
         return setState
     end
 
-    local function makeDropdown(row, options, default, onChange)
-        local idx = 1
-        for i, o in ipairs(options) do if o == default then idx = i; break end end
-        local btn = Instance.new("TextButton")
-        btn.Size = UDim2.new(0, 130, 0, 22)
-        btn.Position = UDim2.new(1, -140, 0.5, -11)
-        btn.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
-        btn.BorderSizePixel = 0
-        btn.Text = ""
-        btn.AutoButtonColor = false
-        btn.ZIndex = 6
-        btn.Parent = row
-        makeCorner(btn, 4)
-        local lbl = Instance.new("TextLabel")
-        lbl.Size = UDim2.new(1, -24, 1, 0)
-        lbl.Position = UDim2.new(0, 8, 0, 0)
-        lbl.BackgroundTransparency = 1
-        lbl.Text = tostring(options[idx])
-        lbl.Font = Enum.Font.Gotham
-        lbl.TextSize = 11
-        lbl.TextColor3 = Color3.fromRGB(255, 255, 255)
-        lbl.TextXAlignment = Enum.TextXAlignment.Left
-        lbl.ZIndex = 7
-        lbl.Parent = btn
-
-        local arrowContainer = Instance.new("Frame")
-        arrowContainer.Size = UDim2.new(0, 8, 0, 5)
-        arrowContainer.Position = UDim2.new(1, -14, 0.5, -2.5)
-        arrowContainer.BackgroundTransparency = 1
-        arrowContainer.ZIndex = 7
-        arrowContainer.Parent = btn
-
-        local tri1 = Instance.new("Frame")
-        tri1.Size = UDim2.new(0, 4, 0, 4)
-        tri1.Position = UDim2.new(0, 0, 0, 1)
-        tri1.BackgroundColor3 = Color3.fromRGB(200, 200, 200)
-        tri1.BorderSizePixel = 0
-        tri1.Rotation = 45
-        tri1.ZIndex = 7
-        tri1.Parent = arrowContainer
-
-        local tri2 = Instance.new("Frame")
-        tri2.Size = UDim2.new(0, 4, 0, 4)
-        tri2.Position = UDim2.new(0, 4, 0, 1)
-        tri2.BackgroundColor3 = Color3.fromRGB(200, 200, 200)
-        tri2.BorderSizePixel = 0
-        tri2.Rotation = 45
-        tri2.ZIndex = 7
-        tri2.Parent = arrowContainer
-
-        local menu = Instance.new("Frame")
-        menu.Size = UDim2.new(0, 130, 0, 0)
-        menu.Position = UDim2.new(0, 0, 1, 2)
-        menu.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
-        menu.BorderSizePixel = 0
-        menu.Visible = false
-        menu.ClipsDescendants = true
-        menu.ZIndex = 50
-        menu.Parent = btn
-        makeCorner(menu, 4)
-
-        local menuList = Instance.new("UIListLayout")
-        menuList.Padding = UDim.new(0, 1)
-        menuList.SortOrder = Enum.SortOrder.LayoutOrder
-        menuList.Parent = menu
-
-        local menuOpen = false
-
-        for i, opt in ipairs(options) do
-            local item = Instance.new("TextButton")
-            item.Size = UDim2.new(1, 0, 0, 20)
-            item.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
-            item.BorderSizePixel = 0
-            item.Text = ""
-            item.AutoButtonColor = false
-            item.LayoutOrder = i
-            item.ZIndex = 51
-            item.Parent = menu
-            local itemLbl = Instance.new("TextLabel")
-            itemLbl.Size = UDim2.new(1, -16, 1, 0)
-            itemLbl.Position = UDim2.new(0, 8, 0, 0)
-            itemLbl.BackgroundTransparency = 1
-            itemLbl.Text = tostring(opt)
-            itemLbl.Font = Enum.Font.Gotham
-            itemLbl.TextSize = 11
-            itemLbl.TextColor3 = Color3.fromRGB(220, 220, 220)
-            itemLbl.TextXAlignment = Enum.TextXAlignment.Left
-            itemLbl.ZIndex = 52
-            itemLbl.Parent = item
-
-            item.MouseButton1Click:Connect(function()
-                idx = i
-                lbl.Text = tostring(opt)
-                if onChange then onChange(opt) end
-                TweenService:Create(menu, TweenInfo.new(0.15), {Size = UDim2.new(0, 130, 0, 0)}):Play()
-                task.delay(0.15, function() menu.Visible = false; menuOpen = false end)
-                TweenService:Create(tri1, TweenInfo.new(0.15), {Rotation = 45}):Play()
-                TweenService:Create(tri2, TweenInfo.new(0.15), {Rotation = 45}):Play()
-            end)
-        end
-
-        btn.MouseButton1Click:Connect(function()
-            if menuOpen then
-                menuOpen = false
-                TweenService:Create(menu, TweenInfo.new(0.15), {Size = UDim2.new(0, 130, 0, 0)}):Play()
-                task.delay(0.15, function() menu.Visible = false end)
-                TweenService:Create(tri1, TweenInfo.new(0.15), {Rotation = 45}):Play()
-                TweenService:Create(tri2, TweenInfo.new(0.15), {Rotation = 45}):Play()
-            else
-                menuOpen = true
-                menu.Visible = true
-                menu.Size = UDim2.new(0, 130, 0, 0)
-                TweenService:Create(menu, TweenInfo.new(0.18, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
-                    Size = UDim2.new(0, 130, 0, #options * 21 + 2)
-                }):Play()
-                TweenService:Create(tri1, TweenInfo.new(0.15), {Rotation = 225}):Play()
-                TweenService:Create(tri2, TweenInfo.new(0.15), {Rotation = 225}):Play()
-            end
-        end)
-
-        return options[idx]
-    end
-
     local function makeInput(row, default, onChange)
         local box = Instance.new("TextBox")
         box.Size = UDim2.new(0, 130, 0, 22)
@@ -766,10 +597,10 @@ local function buildMainGui()
     end
 
     local msaaValue = "0"
-    makeDropdown(makeSettingRow("Force MSAA samples"), {"0", "1", "2", "4"}, "0", function(v) msaaValue = v end)
+    makeInput(makeSettingRow("Force MSAA samples"), "0", function(v) msaaValue = v end)
 
     local gfxValue = "1"
-    makeDropdown(makeSettingRow("Force Graphics Quality"), {"1", "2", "3", "4", "5", "6", "7", "8", "9", "10"}, "1", function(v) gfxValue = v end)
+    makeInput(makeSettingRow("Force Graphics Quality"), "1", function(v) gfxValue = v end)
 
     local targetFps = "9999"
     makeInput(makeSettingRow("Target FPS"), "9999", function(v) targetFps = v end)
@@ -815,11 +646,8 @@ local function buildMainGui()
     applySetLbl.ZIndex = 7
     applySetLbl.Parent = applySetBtn
 
-    -- Tab switching
-    local currentTab = nil
+    -- Tab switching — gọi ĐỒNG BỘ
     local function setTab(idx)
-        if idx == currentTab then return end
-        currentTab = idx
         if idx == 1 then
             fflagsPage.Visible = true
             settingsPage.Visible = false
@@ -840,12 +668,13 @@ local function buildMainGui()
     end
     fflagsTab.MouseButton1Click:Connect(function() setTab(1) end)
     settingsTab.MouseButton1Click:Connect(function() setTab(2) end)
-    task.defer(function() setTab(1) end)
+    -- Gọi ngay, không defer
+    setTab(1)
 
     -- Toast
     local toastFrame = Instance.new("Frame")
-    toastFrame.Size = UDim2.new(0, 260, 0, 36)
-    toastFrame.Position = UDim2.new(0.5, -130, 1, 10)
+    toastFrame.Size = UDim2.new(0, 280, 0, 40)
+    toastFrame.Position = UDim2.new(0.5, -140, 1, 10)
     toastFrame.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
     toastFrame.BorderSizePixel = 0
     toastFrame.Visible = false
@@ -865,7 +694,7 @@ local function buildMainGui()
     toastLbl.BackgroundTransparency = 1
     toastLbl.Text = ""
     toastLbl.Font = Enum.Font.GothamBold
-    toastLbl.TextSize = 11
+    toastLbl.TextSize = 10
     toastLbl.TextColor3 = Color3.fromRGB(120, 220, 140)
     toastLbl.TextWrapped = true
     toastLbl.ZIndex = 101
@@ -879,14 +708,14 @@ local function buildMainGui()
         toastLbl.TextColor3 = color
         toastStroke.Color = color
         toastFrame.Visible = true
-        toastFrame.Position = UDim2.new(0.5, -130, 1, 10)
+        toastFrame.Position = UDim2.new(0.5, -140, 1, 10)
         TweenService:Create(toastFrame, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-            Position = UDim2.new(0.5, -130, 1, -46)
+            Position = UDim2.new(0.5, -140, 1, -50)
         }):Play()
-        task.delay(3, function()
+        task.delay(3.5, function()
             if myToken == toastToken and toastFrame.Visible then
                 local tw = TweenService:Create(toastFrame, TweenInfo.new(0.22), {
-                    Position = UDim2.new(0.5, -130, 1, 10)
+                    Position = UDim2.new(0.5, -140, 1, 10)
                 })
                 tw:Play()
                 tw.Completed:Wait()
@@ -895,40 +724,9 @@ local function buildMainGui()
         end)
     end
 
-    local function pulseButton(btn)
-        TweenService:Create(btn, TweenInfo.new(0.1), {
-            Size = UDim2.new(btn.Size.X.Scale, btn.Size.X.Offset - 3, btn.Size.Y.Scale, btn.Size.Y.Offset - 2)
-        }):Play()
-        task.delay(0.1, function()
-            TweenService:Create(btn, TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-                Size = UDim2.new(btn.Size.X.Scale, btn.Size.X.Offset + 3, btn.Size.Y.Scale, btn.Size.Y.Offset + 2)
-            }):Play()
-        end)
-    end
-
-    local function shimmerButton(btn)
-        local sh = Instance.new("Frame")
-        sh.Size = UDim2.new(0, 40, 1, 0)
-        sh.Position = UDim2.new(-0.3, 0, 0, 0)
-        sh.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-        sh.BackgroundTransparency = 0.5
-        sh.BorderSizePixel = 0
-        sh.ZIndex = 15
-        sh.Parent = btn
-        local c = Instance.new("UICorner")
-        c.CornerRadius = UDim.new(1, 0)
-        c.Parent = sh
-        local tw = TweenService:Create(sh, TweenInfo.new(0.6), {
-            Position = UDim2.new(1.3, 0, 0, 0)
-        })
-        tw:Play()
-        tw.Completed:Connect(function() sh:Destroy() end)
-    end
-
-    -- Apply FFlags — KHÔNG tự gọi, chỉ khi bấm nút
+    -- Apply FFlags — chỉ chạy khi bấm
     applyBtn.MouseButton1Click:Connect(function()
-        pulseButton(applyBtn)
-        shimmerButton(applyBtn)
+        print("[UI] APPLY button clicked")
 
         if not hasSetFFlag then
             showToast("executor has no setfflag", Color3.fromRGB(255, 90, 90))
@@ -945,35 +743,28 @@ local function buildMainGui()
         end
         local count = 0
         for _ in pairs(flags) do count = count + 1 end
-        local ok, inactive, unknown, results = applyFlags(flags)
+        print("[UI] Parsed " .. count .. " flags")
 
-        if inactive > 0 then
-            -- Tìm flag inactive đầu tiên để show
-            local firstBad, exp, act
-            for k, r in pairs(results) do
-                if r.actual ~= nil and not valuesMatch(tostring(r.actual), r.expected) then
-                    firstBad = k; exp = r.expected; act = tostring(r.actual); break
-                end
-            end
-            showToast("INACTIVE " .. firstBad .. " (set=" .. tostring(exp) .. ", got=" .. tostring(act) .. ")", Color3.fromRGB(255, 150, 60))
+        local ok, inactive, unknown, results, inactiveList = applyFlags(flags)
+
+        if inactive > 0 and inactiveList then
+            local first = inactiveList[1]
+            showToast("INACTIVE " .. first.k .. " (set=" .. first.expected .. ", got=" .. first.actual .. ")", Color3.fromRGB(255, 150, 60))
         elseif ok > 0 and unknown == 0 then
             showToast("fflags applied ✓ " .. ok .. "/" .. count, Color3.fromRGB(120, 220, 140))
         elseif ok > 0 then
-            showToast("applied " .. ok .. "/" .. count .. " (partial verify)", Color3.fromRGB(120, 220, 140))
+            showToast("applied " .. ok .. "/" .. count, Color3.fromRGB(120, 220, 140))
         elseif unknown > 0 then
-            showToast("set " .. unknown .. " flags (no getfflag verify)", Color3.fromRGB(255, 210, 80))
+            showToast("set " .. unknown .. " flags (no verify)", Color3.fromRGB(255, 210, 80))
         end
     end)
 
     clearBtn.MouseButton1Click:Connect(function()
-        pulseButton(clearBtn)
         inputBox.Text = ""
         showToast("cleared", Color3.fromRGB(180, 180, 180))
     end)
 
     applySetBtn.MouseButton1Click:Connect(function()
-        pulseButton(applySetBtn)
-        shimmerButton(applySetBtn)
         if not hasSetFFlag then
             showToast("executor has no setfflag", Color3.fromRGB(255, 90, 90))
             return
@@ -987,16 +778,10 @@ local function buildMainGui()
             if n < 30 then n = 30 end
             setFlags["DFIntTaskSchedulerTargetFps"] = tostring(n)
         end
-        if disableShadows then
-            setFlags["FIntRenderShadowIntensity"] = "0"
-        end
-        if disableTextures then
-            setFlags["DFIntTextureQualityOverride"] = "0"
-        end
-        if disablePostFX then
-            setFlags["DisablePostFx"] = "True"
-        end
-        local ok, inactive, unknown = applyFlags(setFlags)
+        if disableShadows then setFlags["FIntRenderShadowIntensity"] = "0" end
+        if disableTextures then setFlags["DFIntTextureQualityOverride"] = "0" end
+        if disablePostFX then setFlags["DisablePostFx"] = "True" end
+        local ok, inactive = applyFlags(setFlags)
         if inactive > 0 then
             showToast("settings INACTIVE: " .. inactive, Color3.fromRGB(255, 150, 60))
         else
@@ -1004,7 +789,7 @@ local function buildMainGui()
         end
     end)
 
-    -- Minimize icon
+    -- Minimize
     local miniIcon = Instance.new("TextButton")
     miniIcon.Size = UDim2.new(0, 44, 0, 44)
     miniIcon.Position = UDim2.new(1, -60, 1, -60)
@@ -1017,20 +802,20 @@ local function buildMainGui()
     miniIcon.Parent = mainGui
     makeCorner(miniIcon, 22)
 
-    local miniIconStroke = Instance.new("UIStroke")
-    miniIconStroke.Thickness = 1
-    miniIconStroke.Color = Color3.fromRGB(255, 255, 255)
-    miniIconStroke.Transparency = 0.5
-    miniIconStroke.Parent = miniIcon
+    local miniStroke = Instance.new("UIStroke")
+    miniStroke.Thickness = 1
+    miniStroke.Color = Color3.fromRGB(255, 255, 255)
+    miniStroke.Transparency = 0.5
+    miniStroke.Parent = miniIcon
 
-    local miniIconLabel = Instance.new("TextLabel")
-    miniIconLabel.Size = UDim2.new(1, 0, 1, 0)
-    miniIconLabel.BackgroundTransparency = 1
-    miniIconLabel.Text = "⚡"
-    miniIconLabel.Font = Enum.Font.Gotham
-    miniIconLabel.TextSize = 20
-    miniIconLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
-    miniIconLabel.Parent = miniIcon
+    local miniLbl = Instance.new("TextLabel")
+    miniLbl.Size = UDim2.new(1, 0, 1, 0)
+    miniLbl.BackgroundTransparency = 1
+    miniLbl.Text = "⚡"
+    miniLbl.Font = Enum.Font.Gotham
+    miniLbl.TextSize = 20
+    miniLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+    miniLbl.Parent = miniIcon
 
     makeDraggable(miniIcon, miniIcon)
 
@@ -1076,8 +861,8 @@ local function buildMainGui()
     counterGui.Name = "FFlagCounter_" .. tostring(math.random(100000,999999))
     counterGui.ResetOnSpawn = false
     counterGui.IgnoreGuiInset = true
-    counterGui.DisplayOrder = 2147483646
-    counterGui.ZIndexBehavior = Enum.ZIndexBehavior.Global
+    counterGui.DisplayOrder = 999998
+    counterGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
     pcall(function() counterGui.Parent = uiParent end)
 
     local counter = Instance.new("Frame")
@@ -1192,11 +977,85 @@ local function buildMainGui()
             end
         end
     end)
+
+    print("[UI] Main GUI built successfully")
 end
 
 -- ============================================
--- CHẠY LOADER → XONG → BUILD MAIN
+-- LOADER → build main
 -- ============================================
+local loaderGui = Instance.new("ScreenGui")
+loaderGui.Name = "FFLagLoader_" .. tostring(math.random(100000,999999))
+loaderGui.ResetOnSpawn = false
+loaderGui.IgnoreGuiInset = true
+loaderGui.DisplayOrder = 2147483647
+loaderGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+pcall(function() loaderGui.Parent = uiParent end)
+
+local loaderBackdrop = Instance.new("Frame")
+loaderBackdrop.Size = UDim2.new(1, 0, 1, 0)
+loaderBackdrop.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+loaderBackdrop.BackgroundTransparency = 0.5
+loaderBackdrop.BorderSizePixel = 0
+loaderBackdrop.Parent = loaderGui
+
+local loaderCard = Instance.new("Frame")
+loaderCard.Size = UDim2.new(0, 260, 0, 84)
+loaderCard.Position = UDim2.new(0.5, -130, 0.5, -42)
+loaderCard.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+loaderCard.BorderSizePixel = 0
+loaderCard.Parent = loaderGui
+makeCorner(loaderCard, 10)
+
+local loaderScale = Instance.new("UIScale")
+loaderScale.Scale = 0.85
+loaderScale.Parent = loaderCard
+TweenService:Create(loaderScale, TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Scale = 1}):Play()
+
+local loaderStroke = Instance.new("UIStroke")
+loaderStroke.Thickness = 1
+loaderStroke.Color = Color3.fromRGB(255, 255, 255)
+loaderStroke.Transparency = 0.5
+loaderStroke.Parent = loaderCard
+
+local loaderTitle = Instance.new("TextLabel")
+loaderTitle.Size = UDim2.new(1, -24, 0, 16)
+loaderTitle.Position = UDim2.new(0, 12, 0, 12)
+loaderTitle.BackgroundTransparency = 1
+loaderTitle.Text = "FFlag Injector"
+loaderTitle.Font = Enum.Font.GothamBold
+loaderTitle.TextSize = 13
+loaderTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
+loaderTitle.TextXAlignment = Enum.TextXAlignment.Left
+loaderTitle.Parent = loaderCard
+
+local loaderCredit = Instance.new("TextLabel")
+loaderCredit.Size = UDim2.new(1, -24, 0, 12)
+loaderCredit.Position = UDim2.new(0, 12, 0, 30)
+loaderCredit.BackgroundTransparency = 1
+loaderCredit.Text = "by @realz29001"
+loaderCredit.Font = Enum.Font.Gotham
+loaderCredit.TextSize = 10
+loaderCredit.TextColor3 = Color3.fromRGB(150, 150, 150)
+loaderCredit.TextXAlignment = Enum.TextXAlignment.Left
+loaderCredit.Parent = loaderCard
+
+local loaderBarBg = Instance.new("Frame")
+loaderBarBg.Size = UDim2.new(1, -24, 0, 3)
+loaderBarBg.Position = UDim2.new(0, 12, 0, 56)
+loaderBarBg.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+loaderBarBg.BorderSizePixel = 0
+loaderBarBg.ClipsDescendants = true
+loaderBarBg.Parent = loaderCard
+makeCorner(loaderBarBg, 999)
+
+local loaderBarFill = Instance.new("Frame")
+loaderBarFill.Size = UDim2.new(0, 0, 1, 0)
+loaderBarFill.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+loaderBarFill.BorderSizePixel = 0
+loaderBarFill.Parent = loaderBarBg
+makeCorner(loaderBarFill, 999)
+
 task.spawn(function()
     local start = tick()
     local dur = 1.6
@@ -1207,7 +1066,6 @@ task.spawn(function()
         task.wait(0.02)
     end
     task.wait(0.2)
-    -- Fade out loader
     TweenService:Create(loaderCard, TweenInfo.new(0.35), {BackgroundTransparency = 1}):Play()
     TweenService:Create(loaderScale, TweenInfo.new(0.35), {Scale = 0.9}):Play()
     TweenService:Create(loaderBackdrop, TweenInfo.new(0.35), {BackgroundTransparency = 1}):Play()
@@ -1219,11 +1077,9 @@ task.spawn(function()
             pcall(function() TweenService:Create(c, TweenInfo.new(0.35), {BackgroundTransparency = 1}):Play() end)
         end
     end
-    -- Đợi fade xong, DESTROY loader hoàn toàn
     task.wait(0.45)
     loaderGui:Destroy()
-    -- Rồi mới build main
     buildMainGui()
 end)
 
-print("[FFlag Injector v7] Loader started — by @realz29001")
+print("[FFlag Injector v8] Started — by @realz29001")
