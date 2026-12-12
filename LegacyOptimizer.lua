@@ -1,7 +1,6 @@
 -- ============================================
--- LEGACY OPTIMIZER v1.1
+-- LEGACY OPTIMIZER v1.2
 -- by @markx29001 on tiktok
--- FFlag & Misc Tabs + Engine Optimization
 -- ============================================
 
 local Players = game:GetService("Players")
@@ -15,6 +14,7 @@ local Terrain = Workspace:FindFirstChildOfClass("Terrain")
 local Camera = Workspace.CurrentCamera
 local VirtualUser = game:GetService("VirtualUser")
 local CoreGui = game:GetService("CoreGui")
+local HttpService = game:GetService("HttpService")
 
 local LocalPlayer = Players.LocalPlayer
 local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
@@ -33,7 +33,7 @@ local function destroyOldUI()
     for _, v in pairs(PlayerGui:GetChildren()) do
         if v:IsA("ScreenGui") then
             local n = v.Name:lower()
-            if n:find("legacy") or n:find("fixlag") or n:find("kudo") or n:find("markx") then
+            if n:find("legacy") or n:find("fixlag") or n:find("markx") then
                 pcall(function() v:Destroy() end)
             end
         end
@@ -54,17 +54,65 @@ task.wait(0.1)
 destroyOldUI()
 
 -- ============================================
--- 2. FFLAGS DATABASE & EXECUTOR CHECK
+-- 2. FFLAGS DATABASE (Overhaul + Custom)
 -- ============================================
 local flagtables = {
-    ["FFlagDebugSkyGray"] = "True", ["DFFlagTextureQualityOverrideEnabled"] = "True",
-    ["DFIntTextureQualityOverride"] = "1", ["DFIntCSGLevelOfDetailSwitchingDistance"] = "0",
-    ["DFIntCSGLevelOfDetailSwitchingDistanceL12"] = "0", ["DFIntCSGLevelOfDetailSwitchingDistanceL23"] = "0",
-    ["DFIntCSGLevelOfDetailSwitchingDistanceL34"] = "0", ["FIntFRMMaxGrassDistance"] = "0",
-    ["FIntFRMMinGrassDistance"] = "0", ["DFFlagDebugPauseVoxelizer"] = "True",
-    ["DFIntDebugFRMQualityLevelOverride"] = "1", ["FIntDebugForceMSAASamples"] = "1",
-    ["FFlagHandleAltEnterFullscreenManually"] = "False", ["DFFlagDisableDPIScale"] = "True",
-    ["FIntGrassMovementReducedMotionFactor"] = "0", ["DFIntTaskSchedulerTargetFps"] = "9999",
+    -- Overhaul Engine FFlags
+    ["DFIntTaskSchedulerTargetFps"] = "9999", ["FIntTaskSchedulerAutoThreadLimit"] = "6",
+    ["FIntTaskSchedulerAsyncTasksMinimumThreadCount"] = "2", ["FIntTaskSchedulerMaxNumOfJobs"] = "86",
+    ["FIntTaskSchedulerThreadMin"] = "1", ["DFFlagBrowserTrackerIdTelemetryEnabled"] = "False",
+    ["DFFlagPreloadAsyncSupportTexturePack"] = "True", ["DFFlagTextureQualityOverrideEnabled"] = "True",
+    ["DFFlagVideoCaptureServiceEnabled"] = "False", ["DFFlagSampleAndRefreshRakPing"] = "True",
+    ["DFFlagRakNetUseSlidingWindow4"] = "True", ["DFFlagCoreScriptTelemetry2"] = "False",
+    ["DFFlagEnableSoundPreloading"] = "True", ["DFFlagOptimizePartsInPart"] = "True",
+    ["DFFlagDisableDPIScale"] = "True", ["DFFlagDebugPerfMode"] = "True",
+    ["DFIntRaknetBandwidthInfluxHundredthsPercentageV2"] = "10000", ["DFIntRakNetClockDriftAdjustmentPerPingMillisecond"] = "100",
+    ["DFIntRaknetBandwidthPingSendEveryXSeconds"] = "1", ["DFIntRakNetNakResendDelayRttPercent"] = "50",
+    ["DFIntRakNetNakResendDelayMsMax"] = "100", ["DFIntRakNetNakResendDelayMs"] = "10",
+    ["DFIntRakNetResendRttMultiple"] = "1", ["DFIntRakNetSelectTimeoutMs"] = "1",
+    ["DFIntRakNetLoopMs"] = "1", ["DFIntRakNetMinAckGrowthPercent"] = "0",
+    ["DFIntRakNetMtuValue1InBytes"] = "1280", ["DFIntRakNetMtuValue2InBytes"] = "1240",
+    ["DFIntRakNetMtuValue3InBytes"] = "1200", ["DFIntConnectionMTUSize"] = "1260",
+    ["DFIntMaxReceiveToDeserializeLatencyMilliseconds"] = "15", ["DFIntNetworkInDeserializeLimitGameplayMsClient"] = "6",
+    ["DFIntNetworkInProcessLimitGameplayMsClient"] = "6", ["DFIntClientPacketHealthyAllocationPercent"] = "20",
+    ["DFIntClientPacketMaxFrameMicroseconds"] = "200", ["DFIntClientPacketExcessMicroseconds"] = "1000",
+    ["DFIntClientPacketMinMicroseconds"] = "1", ["DFIntClientPacketMaxDelayMs"] = "11",
+    ["DFIntMaxWaitTimeBeforeForcePacketProcessMS"] = "1", ["DFIntMaxProcessPacketsStepsPerCyclic"] = "5000",
+    ["DFIntMaxProcessPacketsStepsAccumulated"] = "0", ["DFIntMaxProcessPacketsJobScaling"] = "10000",
+    ["DFIntLargePacketQueueSizeCutoffMB"] = "1000", ["DFIntDataSenderRate"] = "1000",
+    ["DFIntDataSenderMaxBandwidthBps"] = "2147483647", ["DFIntDataSenderMaxJoinBandwidthBps"] = "2147483647",
+    ["DFIntS2PhysicsSenderRate"] = "1000", ["DFIntS2NumPhysicsPacketsPerStep"] = "100",
+    ["DFIntPhysicsSenderMaxBandwidthBps"] = "2147483647", ["DFIntPhysicsSenderMaxBandwidthBpsScaling"] = "1000",
+    ["FIntPGSAngularDampingPermilPersecond"] = "0", ["DFFlagPhysicsSkipNonRealTimeHumanoidForceCalc2"] = "True",
+    ["FFlagDebugDisplayFPS"] = "True", ["DFIntSignalRHubConnectionHeartbeatTimerRateMs"] = "1000",
+    ["DFIntSignalRHubConnectionBaseRetryTimeMs"] = "100", ["DFIntSignalRCoreKeepAlivePingPeriodMs"] = "250",
+    ["DFIntSignalRCoreServerTimeoutMs"] = "11100", ["DFIntSignalRCoreTimerMs"] = "750",
+    ["DFIntSignalRCoreRpcQueueSize"] = "256", ["DFIntAnimationLodFacsVisibilityDenominator"] = "0",
+    ["DFIntAnimationLodFacsDistanceMin"] = "0", ["DFIntAnimationLodFacsDistanceMax"] = "0",
+    ["DFIntDebugFRMQualityLevelOverride"] = "1", ["DFIntDebugDynamicRenderKiloPixels"] = "1100",
+    ["DFIntDebugRestrictGCDistance"] = "1", ["DFIntWaitOnUpdateNetworkLoopEndedMS"] = "100",
+    ["DFIntWaitOnRecvFromLoopEndedMS"] = "100", ["FIntRenderMaxShadowAtlasUsageBeforeDownscale"] = "80",
+    ["FIntRenderShadowMapDepthCacheMemLimit"] = "192", ["FIntUITextureMaxRenderTextureSize"] = "1024",
+    ["FIntRakNetResendBufferArrayLength"] = "128", ["FIntTerrainOTAMaxTextureSize"] = "1024",
+    ["FIntOcclusionWorkerThreadCount"] = "5", ["FIntDefaultMeshCacheSizeMB"] = "256",
+    ["FIntRobloxGuiBlurIntensity"] = "0", ["FIntTerrainArraySliceSize"] = "0",
+    ["FIntDebugForceMSAASamples"] = "1", ["FIntRenderShadowmapBias"] = "0",
+    ["FIntFRMMaxGrassDistance"] = "0", ["FIntFRMMinGrassDistance"] = "0",
+    ["FIntGrassMovementReducedMotionFactor"] = "0", ["FIntDebugTextureManagerSkipMips"] = "7",
+    ["FIntPerformanceTelemetryQueueProcessLimit"] = "0", ["FIntTelemetryProfilerFrequency"] = "0",
+    ["FIntRenderLocalLightFadeInMs"] = "0", ["FIntReportDeviceInfoRollout"] = "0",
+    ["FFlagRenderAllocateShadowMapResourcesOnDemand"] = "True", ["FFlagSpecifyNetworkReplicatorScopeForItems"] = "True",
+    ["FFlagTaskSchedulerLimitTargetFpsTo2402"] = "False", ["FFlagHandleAltEnterFullscreenManually"] = "False",
+    ["FFlagGameBasicSettingsFramerateCap5"] = "False", ["FFlagSpecifyNetworkReplicatorScope"] = "True",
+    ["FFlagSendRenderFidelityTelemetry2"] = "False", ["FFlagRenderGpuTextureCompressor"] = "True",
+    ["FFlagBaseThreadPoolUseRuntime2"] = "True", ["FFlagCacheTextBoundsInGuiText"] = "True",
+    ["FFlagEnableTelemetryService1"] = "False", ["FFlagDebugGraphicsPreferD3D11"] = "True",
+    ["FFlagPerfDataOnTelemetryV2"] = "False", ["FFlagOpenTelemetryEnabled2"] = "False",
+    ["FFlagRbxStorageUseMemCache"] = "True", ["FFlagDebugForceGenerateHSR"] = "True",
+    ["FFlagRenderInitShadowmaps"] = "True", ["FFlagFastGPULightCulling3"] = "True",
+    ["FFlagDebugSkyGray"] = "True", ["FFlagDebugRenderingSetDeterministic"] = "True",
+    ["FLogNetwork"] = "7",
+    -- Custom Extra Flags
     ["DFIntFrameRateCap"] = "9999", ["DFIntMaxFrameRate"] = "9999",
     ["FFlagDisableVSync"] = "True", ["FFlagDisableTextures"] = "True",
     ["FFlagDisableSurfaceAppearance"] = "True", ["DFFlagDisableSSAO"] = "True",
@@ -129,7 +177,7 @@ local function mkDraggable(frame, handle)
 end
 
 -- ============================================
--- 4. BADGE NOTIFICATION SYSTEM
+-- 4. BADGE NOTIFICATION SYSTEM (MỚI)
 -- ============================================
 local notifGui = Instance.new("ScreenGui")
 notifGui.Name = "LegacyNotif"
@@ -139,7 +187,7 @@ notifGui.DisplayOrder = 2147483647
 pcall(function() notifGui.Parent = uiParent end)
 
 local activeNotifs = {}
-local NOTIF_CONST = { WIDTH = 280, HEIGHT = 70, PADDING = 10, BG = Color3.fromRGB(15, 15, 15), TEXT = Color3.fromRGB(255, 255, 255), SUB = Color3.fromRGB(170, 170, 170), SPEED = 0.35 }
+local NOTIF_CONST = { WIDTH = 280, HEIGHT = 65, PADDING = 8, BG = Color3.fromRGB(15, 15, 15), TEXT = Color3.fromRGB(255, 255, 255), SUB = Color3.fromRGB(170, 170, 170), SPEED = 0.3 }
 
 local function updateNotifs()
     for i, data in ipairs(activeNotifs) do
@@ -163,38 +211,38 @@ local function showBadge(title, msg, isError)
     frame.BackgroundColor3 = NOTIF_CONST.BG
     frame.BorderSizePixel = 0
     frame.Parent = container
-    mkCorner(frame, 8)
+    mkCorner(frame, 6)
     
     local accentColor = isError and Color3.fromRGB(255, 60, 60) or Color3.fromRGB(255, 255, 255)
-    mkStroke(frame, accentColor, 0.3, 1)
+    mkStroke(frame, accentColor, 0.4, 0.8)
 
     local accent = Instance.new("Frame")
-    accent.Size = UDim2.new(0, 3, 1, -12)
-    accent.Position = UDim2.new(0, 6, 0, 6)
+    accent.Size = UDim2.new(0, 3, 1, -10)
+    accent.Position = UDim2.new(0, 5, 0, 5)
     accent.BackgroundColor3 = accentColor
     accent.BorderSizePixel = 0
     accent.Parent = frame
     mkCorner(accent, 2)
 
     local titleLabel = Instance.new("TextLabel")
-    titleLabel.Size = UDim2.new(1, -40, 0, 20)
-    titleLabel.Position = UDim2.new(0, 16, 0, 10)
+    titleLabel.Size = UDim2.new(1, -40, 0, 18)
+    titleLabel.Position = UDim2.new(0, 14, 0, 8)
     titleLabel.BackgroundTransparency = 1
     titleLabel.Text = title
     titleLabel.TextColor3 = accentColor
     titleLabel.Font = Enum.Font.GothamBold
-    titleLabel.TextSize = 13
+    titleLabel.TextSize = 12
     titleLabel.TextXAlignment = Enum.TextXAlignment.Left
     titleLabel.Parent = frame
 
     local msgLabel = Instance.new("TextLabel")
-    msgLabel.Size = UDim2.new(1, -30, 0, 30)
-    msgLabel.Position = UDim2.new(0, 16, 0, 32)
+    msgLabel.Size = UDim2.new(1, -30, 0, 28)
+    msgLabel.Position = UDim2.new(0, 14, 0, 28)
     msgLabel.BackgroundTransparency = 1
     msgLabel.Text = msg
     msgLabel.TextColor3 = NOTIF_CONST.SUB
     msgLabel.Font = Enum.Font.Gotham
-    msgLabel.TextSize = 11
+    msgLabel.TextSize = 10
     msgLabel.TextWrapped = true
     msgLabel.TextXAlignment = Enum.TextXAlignment.Left
     msgLabel.TextYAlignment = Enum.TextYAlignment.Top
@@ -204,7 +252,7 @@ local function showBadge(title, msg, isError)
     table.insert(activeNotifs, 1, notifData)
     updateNotifs()
 
-    task.delay(isError and 5 or 3.5, function()
+    task.delay(isError and 4 or 3, function()
         local idx = table.find(activeNotifs, notifData)
         if idx then
             table.remove(activeNotifs, idx)
@@ -228,10 +276,9 @@ if not setfflag then
 end
 
 -- ============================================
--- 6. ENGINE OPTIMIZATION (TỐI ƯU SÂU)
+-- 6. ENGINE OPTIMIZATION
 -- ============================================
 local optimizeActive = false
-
 local function startEngineOptimizations()
     if optimizeActive then return end
     optimizeActive = true
@@ -405,7 +452,7 @@ local function startEngineOptimizations()
 end
 
 -- ============================================
--- 7. LOADER UI (Animation Loading)
+-- 7. LOADER UI (MỚI)
 -- ============================================
 local mainGui = Instance.new("ScreenGui")
 mainGui.Name = "LegacyOptimizerUI"
@@ -418,18 +465,18 @@ mainGui.Parent = uiParent
 local loader = Instance.new("Frame")
 loader.Size = UDim2.new(1, 0, 1, 0)
 loader.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
-loader.BackgroundTransparency = 0.3
+loader.BackgroundTransparency = 0.5
 loader.BorderSizePixel = 0
 loader.Parent = mainGui
 
 local loadCard = Instance.new("Frame")
-loadCard.Size = UDim2.new(0, 280, 0, 70)
-loadCard.Position = UDim2.new(0.5, -140, 0.5, -35)
+loadCard.Size = UDim2.new(0, 300, 0, 80)
+loadCard.Position = UDim2.new(0.5, -150, 0.5, -40)
 loadCard.BackgroundColor3 = Color3.fromRGB(10, 10, 10)
 loadCard.BorderSizePixel = 0
 loadCard.Parent = loader
 mkCorner(loadCard, 8)
-mkStroke(loadCard, Color3.fromRGB(255, 255, 255), 0.5, 1)
+mkStroke(loadCard, Color3.fromRGB(255, 255, 255), 0.4, 1)
 
 local loadTitle = Instance.new("TextLabel")
 loadTitle.Size = UDim2.new(1, -20, 0, 22)
@@ -453,7 +500,7 @@ loadSub.Parent = loadCard
 
 local barBg = Instance.new("Frame")
 barBg.Size = UDim2.new(1, -20, 0, 3)
-barBg.Position = UDim2.new(0, 10, 0, 54)
+barBg.Position = UDim2.new(0, 10, 0, 58)
 barBg.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
 barBg.BorderSizePixel = 0
 barBg.ClipsDescendants = true
@@ -482,11 +529,11 @@ task.spawn(function()
 end)
 
 -- ============================================
--- 8. MAIN MENU (2 Phần: FFlag & Misc)
+-- 8. MAIN MENU (2 Tab: FFlag, Misc)
 -- ============================================
 local menu = Instance.new("Frame")
-menu.Size = UDim2.new(0, 300, 0, 220) -- Tăng chiều cao để chứa 2 tab
-menu.Position = UDim2.new(0.5, -150, 0.5, -110)
+menu.Size = UDim2.new(0, 300, 0, 250) -- Tăng chiều cao
+menu.Position = UDim2.new(0.5, -150, 0.5, -125)
 menu.BackgroundColor3 = Color3.fromRGB(10, 10, 10)
 menu.BorderSizePixel = 0
 menu.Visible = false
@@ -516,7 +563,7 @@ mkCorner(betaBadge, 999)
 local betaLabel = Instance.new("TextLabel")
 betaLabel.Size = UDim2.new(1, 0, 1, 0)
 betaLabel.BackgroundTransparency = 1
-betaLabel.Text = "v1.1"
+betaLabel.Text = "v1.2"
 betaLabel.TextColor3 = Color3.fromRGB(0, 0, 0)
 betaLabel.Font = Enum.Font.GothamBold
 betaLabel.TextSize = 9
@@ -557,7 +604,7 @@ closeBtn.AutoButtonColor = false
 closeBtn.Parent = menu
 mkCorner(closeBtn, 6)
 
--- Tạo thanh Tab (FFlag | Misc)
+-- Thanh Tab
 local tabBar = Instance.new("Frame")
 tabBar.Size = UDim2.new(1, -24, 0, 28)
 tabBar.Position = UDim2.new(0, 12, 0, 48)
@@ -591,7 +638,7 @@ end
 local fflagTab, fflagTabLbl = createTabBtn("FFLAG", 0, 0.5)
 local miscTab, miscTabLbl = createTabBtn("MISC", 0.5, 0.5)
 
--- Vùng chứa nội dung Tab
+-- Content Area
 local contentArea = Instance.new("Frame")
 contentArea.Size = UDim2.new(1, -24, 1, -100)
 contentArea.Position = UDim2.new(0, 12, 0, 82)
@@ -675,22 +722,105 @@ end
 -- 10. CHỨC NĂNG TAB FFLAG
 -- ============================================
 local flagsApplied = false
-createToggle(fflagPage, 0, "Apply FFlags", false, function(state)
+local currentSkyColor = "Default" -- Default hoặc Gray
+
+createToggle(fflagPage, 0, "Apply FFlags (Overhaul + Custom)", false, function(state)
     if state then
         if flagsApplied then
             showBadge("FFlags Already Applied", "These fflags have already been applied.", false)
         else
+            -- 1. Apply Overhaul
             local totalFlags = 0
             for _ in pairs(flagtables) do totalFlags = totalFlags + 1 end
             pcall(function()
                 for k, v in pairs(flagtables) do setfflag(k, tostring(v)) end
             end)
+            
+            -- 2. Apply Custom Sky Color
+            if currentSkyColor == "Gray" then
+                pcall(function() setfflag("FFlagDebugSkyGray", "True") end)
+            else
+                pcall(function() setfflag("FFlagDebugSkyGray", "False") end)
+            end
+            
             flagsApplied = true
             showBadge("FFlags Applied", "Applied " .. totalFlags .. " fflags successfully.", false)
             startEngineOptimizations()
         end
     else
         flagsApplied = false
+    end
+end)
+
+-- Sky Color Selector
+local skyFrame = Instance.new("Frame")
+skyFrame.Size = UDim2.new(1, 0, 0, 32)
+skyFrame.Position = UDim2.new(0, 0, 0, 40)
+skyFrame.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+skyFrame.BorderSizePixel = 0
+skyFrame.Parent = fflagPage
+mkCorner(skyFrame, 6)
+
+local skyLbl = Instance.new("TextLabel")
+skyLbl.Size = UDim2.new(0.5, 0, 1, 0)
+skyLbl.Position = UDim2.new(0, 10, 0, 0)
+skyLbl.BackgroundTransparency = 1
+skyLbl.Text = "Sky Color"
+skyLbl.TextColor3 = Color3.fromRGB(220, 220, 220)
+skyLbl.Font = Enum.Font.Gotham
+skyLbl.TextSize = 12
+skyLbl.TextXAlignment = Enum.TextXAlignment.Left
+skyLbl.Parent = skyFrame
+
+local function createSkyBtn(text, xPos)
+    local b = Instance.new("TextButton")
+    b.Size = UDim2.new(0, 60, 0, 22)
+    b.Position = UDim2.new(1, xPos, 0.5, -11)
+    b.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+    b.BorderSizePixel = 0
+    b.Text = text
+    b.TextColor3 = Color3.fromRGB(200, 200, 200)
+    b.Font = Enum.Font.GothamBold
+    b.TextSize = 10
+    b.AutoButtonColor = false
+    b.Parent = skyFrame
+    mkCorner(b, 4)
+    return b
+end
+
+local grayBtn = createSkyBtn("Gray", -130)
+local defaultBtn = createSkyBtn("Default", -65)
+
+local function updateSkyBtns()
+    if currentSkyColor == "Gray" then
+        grayBtn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+        grayBtn.TextColor3 = Color3.fromRGB(0, 0, 0)
+        defaultBtn.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+        defaultBtn.TextColor3 = Color3.fromRGB(200, 200, 200)
+    else
+        defaultBtn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+        defaultBtn.TextColor3 = Color3.fromRGB(0, 0, 0)
+        grayBtn.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+        grayBtn.TextColor3 = Color3.fromRGB(200, 200, 200)
+    end
+end
+updateSkyBtns()
+
+grayBtn.MouseButton1Click:Connect(function()
+    currentSkyColor = "Gray"
+    updateSkyBtns()
+    if flagsApplied then
+        pcall(function() setfflag("FFlagDebugSkyGray", "True") end)
+        showBadge("Sky Color", "Sky set to Gray.", false)
+    end
+end)
+
+defaultBtn.MouseButton1Click:Connect(function()
+    currentSkyColor = "Default"
+    updateSkyBtns()
+    if flagsApplied then
+        pcall(function() setfflag("FFlagDebugSkyGray", "False") end)
+        showBadge("Sky Color", "Sky reverted to default.", false)
     end
 end)
 
@@ -704,61 +834,48 @@ createToggle(miscPage, 0, "FPS Counter", true, function(state)
     fpsGui.Visible = state
 end)
 
--- 11.2 Sky Color
-local skyColorEnabled = false
-createToggle(miscPage, 40, "Sky Color (Gray)", false, function(state)
-    skyColorEnabled = state
-    if state then
-        pcall(function() setfflag("FFlagDebugSkyGray", "True") end)
-        showBadge("Sky Color", "Sky set to Gray.", false)
-    else
-        pcall(function() setfflag("FFlagDebugSkyGray", "False") end)
-        showBadge("Sky Color", "Sky reverted to default.", false)
-    end
-end)
+-- 11.2 Infinite Yield
+local iyBtn = Instance.new("TextButton")
+iyBtn.Size = UDim2.new(1, 0, 0, 32)
+iyBtn.Position = UDim2.new(0, 0, 0, 40)
+iyBtn.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+iyBtn.BorderSizePixel = 0
+iyBtn.Text = ""
+iyBtn.AutoButtonColor = false
+iyBtn.Parent = miscPage
+mkCorner(iyBtn, 6)
 
--- 11.3 Follow TikTok
-local tiktokBtn = Instance.new("TextButton")
-tiktokBtn.Size = UDim2.new(1, 0, 0, 32)
-tiktokBtn.Position = UDim2.new(0, 0, 0, 80)
-tiktokBtn.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
-tiktokBtn.BorderSizePixel = 0
-tiktokBtn.Text = ""
-tiktokBtn.AutoButtonColor = false
-tiktokBtn.Parent = miscPage
-mkCorner(tiktokBtn, 6)
+local iyLbl = Instance.new("TextLabel")
+iyLbl.Size = UDim2.new(1, -60, 1, 0)
+iyLbl.Position = UDim2.new(0, 10, 0, 0)
+iyLbl.BackgroundTransparency = 1
+iyLbl.Text = "Infinite Yield"
+iyLbl.TextColor3 = Color3.fromRGB(220, 220, 220)
+iyLbl.Font = Enum.Font.Gotham
+iyLbl.TextSize = 12
+iyLbl.TextXAlignment = Enum.TextXAlignment.Left
+iyLbl.Parent = iyBtn
 
-local tiktokLbl = Instance.new("TextLabel")
-tiktokLbl.Size = UDim2.new(1, -100, 1, 0)
-tiktokLbl.Position = UDim2.new(0, 10, 0, 0)
-tiktokLbl.BackgroundTransparency = 1
-tiktokLbl.Text = "Follow @markx29001"
-tiktokLbl.TextColor3 = Color3.fromRGB(220, 220, 220)
-tiktokLbl.Font = Enum.Font.Gotham
-tiktokLbl.TextSize = 12
-tiktokLbl.TextXAlignment = Enum.TextXAlignment.Left
-tiktokLbl.Parent = tiktokBtn
+local openIyBtn = Instance.new("TextButton")
+openIyBtn.Size = UDim2.new(0, 60, 0, 22)
+openIyBtn.Position = UDim2.new(1, -70, 0.5, -11)
+openIyBtn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+openIyBtn.BorderSizePixel = 0
+openIyBtn.Text = "OPEN"
+openIyBtn.TextColor3 = Color3.fromRGB(0, 0, 0)
+openIyBtn.Font = Enum.Font.GothamBold
+openIyBtn.TextSize = 10
+openIyBtn.AutoButtonColor = false
+openIyBtn.Parent = iyBtn
+mkCorner(openIyBtn, 4)
 
-local copyBtn = Instance.new("TextButton")
-copyBtn.Size = UDim2.new(0, 70, 0, 22)
-copyBtn.Position = UDim2.new(1, -80, 0.5, -11)
-copyBtn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-copyBtn.BorderSizePixel = 0
-copyBtn.Text = "COPY"
-copyBtn.TextColor3 = Color3.fromRGB(0, 0, 0)
-copyBtn.Font = Enum.Font.GothamBold
-copyBtn.TextSize = 10
-copyBtn.AutoButtonColor = false
-copyBtn.Parent = tiktokBtn
-mkCorner(copyBtn, 4)
-
-copyBtn.MouseButton1Click:Connect(function()
-    if setclipboard then
-        setclipboard("https://www.tiktok.com/@markx29001")
-        showBadge("Link Copied", "TikTok link copied to clipboard.", false)
-    else
-        showBadge("Error", "Clipboard not supported.", true)
-    end
+openIyBtn.MouseButton1Click:Connect(function()
+    showBadge("Infinite Yield", "Loading script...", false)
+    task.spawn(function()
+        pcall(function()
+            loadstring(game:HttpGet("https://raw.githubusercontent.com/EdgeIY/infiniteyield/master/source"))()
+        end)
+    end)
 end)
 
 -- ============================================
@@ -789,7 +906,7 @@ fflagTab.MouseButton1Click:Connect(function() switchTab("fflag") end)
 miscTab.MouseButton1Click:Connect(function() switchTab("misc") end)
 
 -- ============================================
--- 13. FPS COUNTER
+-- 13. FPS COUNTER (MỚI)
 -- ============================================
 local fpsGui = Instance.new("ScreenGui")
 fpsGui.Name = "LegacyFPS"
@@ -800,8 +917,8 @@ fpsGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 fpsGui.Parent = uiParent
 
 local fpsCounter = Instance.new("Frame")
-fpsCounter.Size = UDim2.new(0, 130, 0, 30)
-fpsCounter.Position = UDim2.new(0.5, -65, 0, 15)
+fpsCounter.Size = UDim2.new(0, 140, 0, 32) -- Kích thước mới
+fpsCounter.Position = UDim2.new(0.5, -70, 0, 15)
 fpsCounter.BackgroundColor3 = Color3.fromRGB(10, 10, 10)
 fpsCounter.BackgroundTransparency = 0.05
 fpsCounter.BorderSizePixel = 0
@@ -809,81 +926,26 @@ fpsCounter.Parent = fpsGui
 mkCorner(fpsCounter, 6)
 mkStroke(fpsCounter, Color3.fromRGB(255, 255, 255), 0.6, 0.8)
 
-local clockIcon = Instance.new("Frame")
-clockIcon.Size = UDim2.new(0, 12, 0, 12)
-clockIcon.Position = UDim2.new(0, 8, 0.5, -6)
-clockIcon.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-clockIcon.BorderSizePixel = 0
-clockIcon.Parent = fpsCounter
-mkCorner(clockIcon, 999)
-local clockInner = Instance.new("Frame")
-clockInner.Size = UDim2.new(0, 8, 0, 8)
-clockInner.Position = UDim2.new(0.5, -4, 0.5, -4)
-clockInner.BackgroundColor3 = Color3.fromRGB(10, 10, 10)
-clockInner.BorderSizePixel = 0
-clockInner.Parent = clockIcon
-mkCorner(clockInner, 999)
-
 local fpsText = Instance.new("TextLabel")
-fpsText.Size = UDim2.new(0, 30, 1, 0)
-fpsText.Position = UDim2.new(0, 24, 0, 0)
+fpsText.Size = UDim2.new(0.5, 0, 1, 0)
 fpsText.BackgroundTransparency = 1
 fpsText.Text = "60"
 fpsText.TextColor3 = Color3.fromRGB(255, 255, 255)
 fpsText.Font = Enum.Font.GothamBlack
-fpsText.TextSize = 12
-fpsText.TextXAlignment = Enum.TextXAlignment.Left
+fpsText.TextSize = 14
+fpsText.TextXAlignment = Enum.TextXAlignment.Center
 fpsText.Parent = fpsCounter
 
-local fpsLbl = Instance.new("TextLabel")
-fpsLbl.Size = UDim2.new(0, 20, 1, 0)
-fpsLbl.Position = UDim2.new(0, 56, 0, 0)
-fpsLbl.BackgroundTransparency = 1
-fpsLbl.Text = "FPS"
-fpsLbl.TextColor3 = Color3.fromRGB(150, 150, 150)
-fpsLbl.Font = Enum.Font.GothamBold
-fpsLbl.TextSize = 8
-fpsLbl.TextXAlignment = Enum.TextXAlignment.Left
-fpsLbl.Parent = fpsCounter
-
-local sep = Instance.new("Frame")
-sep.Size = UDim2.new(0, 1, 0, 12)
-sep.Position = UDim2.new(0, 78, 0.5, -6)
-sep.BackgroundColor3 = Color3.fromRGB(80, 80, 80)
-sep.BorderSizePixel = 0
-sep.Parent = fpsCounter
-
-local wifiIcon = Instance.new("TextLabel")
-wifiIcon.Size = UDim2.new(0, 12, 1, 0)
-wifiIcon.Position = UDim2.new(0, 84, 0, 0)
-wifiIcon.BackgroundTransparency = 1
-wifiIcon.Text = "📶"
-wifiIcon.TextColor3 = Color3.fromRGB(255, 255, 255)
-wifiIcon.Font = Enum.Font.GothamBold
-wifiIcon.TextSize = 10
-wifiIcon.Parent = fpsCounter
-
 local pingText = Instance.new("TextLabel")
-pingText.Size = UDim2.new(0, 25, 1, 0)
-pingText.Position = UDim2.new(0, 98, 0, 0)
+pingText.Size = UDim2.new(0.5, 0, 1, 0)
+pingText.Position = UDim2.new(0.5, 0, 0, 0)
 pingText.BackgroundTransparency = 1
 pingText.Text = "50"
 pingText.TextColor3 = Color3.fromRGB(255, 255, 255)
 pingText.Font = Enum.Font.GothamBlack
-pingText.TextSize = 12
-pingText.TextXAlignment = Enum.TextXAlignment.Left
+pingText.TextSize = 14
+pingText.TextXAlignment = Enum.TextXAlignment.Center
 pingText.Parent = fpsCounter
-
-local pingLbl = Instance.new("TextLabel")
-pingLbl.Size = UDim2.new(0, 15, 1, 0)
-pingLbl.Position = UDim2.new(0, 120, 0, 0)
-pingLbl.BackgroundTransparency = 1
-pingLbl.Text = "MS"
-pingLbl.TextColor3 = Color3.fromRGB(150, 150, 150)
-pingLbl.Font = Enum.Font.GothamBold
-pingLbl.TextSize = 8
-pingLbl.TextXAlignment = Enum.TextXAlignment.Left
-pingLbl.Parent = fpsCounter
 
 mkDraggable(fpsCounter, fpsCounter)
 
@@ -925,10 +987,6 @@ mkDraggable(miniBtn, miniBtn)
 miniBtn.MouseButton1Click:Connect(function()
     menu.Visible = true
     miniBtn.Visible = false
-    TweenService:Create(menu, TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-        Size = UDim2.new(0, 300, 0, 220),
-        Position = UDim2.new(0.5, -150, 0.5, -110)
-    }):Play()
 end)
 
 -- ============================================
@@ -937,11 +995,6 @@ end)
 mkDraggable(menu, menuTitle)
 
 minBtn.MouseButton1Click:Connect(function()
-    TweenService:Create(menu, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
-        Size = UDim2.new(0, 300, 0, 0),
-        Position = UDim2.new(0.5, -150, 0.5, 0)
-    }):Play()
-    task.wait(0.2)
     menu.Visible = false
     miniBtn.Visible = true
 end)
@@ -976,11 +1029,7 @@ task.spawn(function()
     task.wait(0.4)
     loader:Destroy()
     menu.Visible = true
-    TweenService:Create(menu, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-        Size = UDim2.new(0, 300, 0, 220),
-        Position = UDim2.new(0.5, -150, 0.5, -110)
-    }):Play()
-    switchTab("fflag")
+    switchTab("fflag") -- Mặc định mở FFlag tab để tránh bug
 end)
 
-print("[Legacy Optimizer v1.1] Loaded — by @markx29001 on tiktok")
+print("[Legacy Optimizer v1.2] Loaded — by @markx29001 on tiktok")
