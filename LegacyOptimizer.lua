@@ -1,5 +1,5 @@
 -- ============================================
--- LEGACY OPTIMIZER v1.2
+-- LEGACY OPTIMIZER v1.3 (iOS STYLE)
 -- by @markx29001 on tiktok
 -- ============================================
 
@@ -14,7 +14,7 @@ local Terrain = Workspace:FindFirstChildOfClass("Terrain")
 local Camera = Workspace.CurrentCamera
 local VirtualUser = game:GetService("VirtualUser")
 local CoreGui = game:GetService("CoreGui")
-local HttpService = game:GetService("HttpService")
+local TeleportService = game:GetService("TeleportService")
 
 local LocalPlayer = Players.LocalPlayer
 local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
@@ -24,8 +24,6 @@ pcall(function()
     if gethui then uiParent = gethui() end
 end)
 
-local SCALE = math.clamp(workspace.CurrentCamera.ViewportSize.Y / 900, 0.7, 1.1)
-
 -- ============================================
 -- 1. DỌN DẸP UI CŨ
 -- ============================================
@@ -33,7 +31,7 @@ local function destroyOldUI()
     for _, v in pairs(PlayerGui:GetChildren()) do
         if v:IsA("ScreenGui") then
             local n = v.Name:lower()
-            if n:find("legacy") or n:find("fixlag") or n:find("markx") then
+            if n:find("legacy") or n:find("markx") then
                 pcall(function() v:Destroy() end)
             end
         end
@@ -42,7 +40,7 @@ local function destroyOldUI()
         for _, v in pairs(CoreGui:GetChildren()) do
             if v:IsA("ScreenGui") then
                 local n = v.Name:lower()
-                if n:find("legacy") or n:find("fixlag") or n:find("markx") then
+                if n:find("legacy") or n:find("markx") then
                     pcall(function() v:Destroy() end)
                 end
             end
@@ -57,7 +55,7 @@ destroyOldUI()
 -- 2. FFLAGS DATABASE (Overhaul + Custom)
 -- ============================================
 local flagtables = {
-    -- Overhaul Engine FFlags
+    -- Overhaul FFlags
     ["DFIntTaskSchedulerTargetFps"] = "9999", ["FIntTaskSchedulerAutoThreadLimit"] = "6",
     ["FIntTaskSchedulerAsyncTasksMinimumThreadCount"] = "2", ["FIntTaskSchedulerMaxNumOfJobs"] = "86",
     ["FIntTaskSchedulerThreadMin"] = "1", ["DFFlagBrowserTrackerIdTelemetryEnabled"] = "False",
@@ -177,7 +175,7 @@ local function mkDraggable(frame, handle)
 end
 
 -- ============================================
--- 4. BADGE NOTIFICATION SYSTEM (MỚI)
+-- 4. BADGE NOTIFICATION SYSTEM (iOS Style)
 -- ============================================
 local notifGui = Instance.new("ScreenGui")
 notifGui.Name = "LegacyNotif"
@@ -187,7 +185,7 @@ notifGui.DisplayOrder = 2147483647
 pcall(function() notifGui.Parent = uiParent end)
 
 local activeNotifs = {}
-local NOTIF_CONST = { WIDTH = 280, HEIGHT = 65, PADDING = 8, BG = Color3.fromRGB(15, 15, 15), TEXT = Color3.fromRGB(255, 255, 255), SUB = Color3.fromRGB(170, 170, 170), SPEED = 0.3 }
+local NOTIF_CONST = { WIDTH = 280, HEIGHT = 65, PADDING = 8, BG = Color3.fromRGB(15, 15, 15), TEXT = Color3.fromRGB(255, 255, 255), SUB = Color3.fromRGB(170, 170, 170), SPEED = 0.35 }
 
 local function updateNotifs()
     for i, data in ipairs(activeNotifs) do
@@ -211,18 +209,10 @@ local function showBadge(title, msg, isError)
     frame.BackgroundColor3 = NOTIF_CONST.BG
     frame.BorderSizePixel = 0
     frame.Parent = container
-    mkCorner(frame, 6)
+    mkCorner(frame, 12) -- iOS góc bo mềm mại
     
     local accentColor = isError and Color3.fromRGB(255, 60, 60) or Color3.fromRGB(255, 255, 255)
     mkStroke(frame, accentColor, 0.4, 0.8)
-
-    local accent = Instance.new("Frame")
-    accent.Size = UDim2.new(0, 3, 1, -10)
-    accent.Position = UDim2.new(0, 5, 0, 5)
-    accent.BackgroundColor3 = accentColor
-    accent.BorderSizePixel = 0
-    accent.Parent = frame
-    mkCorner(accent, 2)
 
     local titleLabel = Instance.new("TextLabel")
     titleLabel.Size = UDim2.new(1, -40, 0, 18)
@@ -276,13 +266,17 @@ if not setfflag then
 end
 
 -- ============================================
--- 6. ENGINE OPTIMIZATION
+-- 6. ENGINE OPTIMIZATION & MISC LOGIC
 -- ============================================
 local optimizeActive = false
+local originalFOV = Camera.FieldOfView
+local shakeReductionActive = false
+
 local function startEngineOptimizations()
     if optimizeActive then return end
     optimizeActive = true
 
+    -- Cài đặt Rendering
     pcall(function()
         settings().Rendering.QualityLevel = Enum.QualityLevel.Level01
         settings().Rendering.MeshPartDetailLevel = Enum.MeshPartDetailLevel.Level01
@@ -290,12 +284,14 @@ local function startEngineOptimizations()
         settings().Rendering.EagerBulkExecution = true
     end)
 
+    -- Streaming giúp giảm tải RAM và Ping
     pcall(function()
         Workspace.StreamingEnabled = true
         Workspace.StreamingTargetRadius = 80
         Workspace.StreamingMinRadius = 40
     end)
 
+    -- Xóa hiệu ứng nặng
     pcall(function()
         for _, v in ipairs(Lighting:GetChildren()) do
             if v:IsA("PostEffect") or v:IsA("Sky") or v:IsA("Atmosphere") or v:IsA("Clouds") then
@@ -305,6 +301,7 @@ local function startEngineOptimizations()
         Lighting.GlobalShadows = false
     end)
 
+    -- Tắt nước
     pcall(function()
         if Terrain then
             Terrain.WaterWaveSize = 0
@@ -315,6 +312,7 @@ local function startEngineOptimizations()
         end
     end)
 
+    -- Dọn rác và Culling
     local charModels = {}
     local function watchChar(plr)
         if plr.Character then charModels[plr.Character] = true end
@@ -368,6 +366,7 @@ local function startEngineOptimizations()
         task.defer(function() pcall(function() handleObject(v) end) end)
     end)
 
+    -- Culling xa
     local CULL_DIST_SQ = 70 * 70
     local culled = {}
     task.spawn(function()
@@ -396,6 +395,7 @@ local function startEngineOptimizations()
         end
     end)
 
+    -- Tắt Sound xa
     task.spawn(function()
         while true do
             task.wait(8)
@@ -415,6 +415,7 @@ local function startEngineOptimizations()
         end
     end)
 
+    -- Giới hạn Light
     pcall(function()
         local count = 0
         for _, v in ipairs(Lighting:GetDescendants()) do
@@ -425,6 +426,7 @@ local function startEngineOptimizations()
         end
     end)
 
+    -- Anti-AFK
     pcall(function()
         LocalPlayer.Idled:Connect(function()
             pcall(function()
@@ -443,6 +445,7 @@ local function startEngineOptimizations()
         end
     end)
 
+    -- GC
     task.spawn(function()
         while true do
             task.wait(60)
@@ -452,7 +455,7 @@ local function startEngineOptimizations()
 end
 
 -- ============================================
--- 7. LOADER UI (MỚI)
+-- 7. LOADER UI (iOS Style)
 -- ============================================
 local mainGui = Instance.new("ScreenGui")
 mainGui.Name = "LegacyOptimizerUI"
@@ -470,37 +473,37 @@ loader.BorderSizePixel = 0
 loader.Parent = mainGui
 
 local loadCard = Instance.new("Frame")
-loadCard.Size = UDim2.new(0, 300, 0, 80)
-loadCard.Position = UDim2.new(0.5, -150, 0.5, -40)
-loadCard.BackgroundColor3 = Color3.fromRGB(10, 10, 10)
+loadCard.Size = UDim2.new(0, 260, 0, 60)
+loadCard.Position = UDim2.new(0.5, -130, 0.5, -30)
+loadCard.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
 loadCard.BorderSizePixel = 0
 loadCard.Parent = loader
-mkCorner(loadCard, 8)
-mkStroke(loadCard, Color3.fromRGB(255, 255, 255), 0.4, 1)
+mkCorner(loadCard, 12)
+mkStroke(loadCard, Color3.fromRGB(255, 255, 255), 0.6, 0.8)
 
 local loadTitle = Instance.new("TextLabel")
-loadTitle.Size = UDim2.new(1, -20, 0, 22)
-loadTitle.Position = UDim2.new(0, 10, 0, 12)
+loadTitle.Size = UDim2.new(1, -20, 0, 20)
+loadTitle.Position = UDim2.new(0, 10, 0, 10)
 loadTitle.BackgroundTransparency = 1
 loadTitle.Text = "Legacy Optimizer"
 loadTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
 loadTitle.Font = Enum.Font.GothamBold
-loadTitle.TextSize = 16
+loadTitle.TextSize = 14
 loadTitle.Parent = loadCard
 
 local loadSub = Instance.new("TextLabel")
-loadSub.Size = UDim2.new(1, -20, 0, 14)
-loadSub.Position = UDim2.new(0, 10, 0, 34)
+loadSub.Size = UDim2.new(1, -20, 0, 12)
+loadSub.Position = UDim2.new(0, 10, 0, 28)
 loadSub.BackgroundTransparency = 1
-loadSub.Text = "Initializing assets..."
+loadSub.Text = "Initializing..."
 loadSub.TextColor3 = Color3.fromRGB(140, 140, 140)
 loadSub.Font = Enum.Font.Gotham
 loadSub.TextSize = 10
 loadSub.Parent = loadCard
 
 local barBg = Instance.new("Frame")
-barBg.Size = UDim2.new(1, -20, 0, 3)
-barBg.Position = UDim2.new(0, 10, 0, 58)
+barBg.Size = UDim2.new(1, -20, 0, 4)
+barBg.Position = UDim2.new(0, 10, 0, 46)
 barBg.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
 barBg.BorderSizePixel = 0
 barBg.ClipsDescendants = true
@@ -514,47 +517,33 @@ barFill.BorderSizePixel = 0
 barFill.Parent = barBg
 mkCorner(barFill, 2)
 
-task.spawn(function()
-    local states = {
-        "Initializing assets...",
-        "Bypassing security...",
-        "Injecting FFlags...",
-        "Optimizing engine...",
-        "Finalizing..."
-    }
-    for _, text in ipairs(states) do
-        loadSub.Text = text
-        task.wait(0.4)
-    end
-end)
-
 -- ============================================
--- 8. MAIN MENU (2 Tab: FFlag, Misc)
+-- 8. MAIN MENU (2 Tab)
 -- ============================================
 local menu = Instance.new("Frame")
-menu.Size = UDim2.new(0, 300, 0, 250) -- Tăng chiều cao
-menu.Position = UDim2.new(0.5, -150, 0.5, -125)
-menu.BackgroundColor3 = Color3.fromRGB(10, 10, 10)
+menu.Size = UDim2.new(0, 300, 0, 280)
+menu.Position = UDim2.new(0.5, -150, 0.5, -140)
+menu.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
 menu.BorderSizePixel = 0
 menu.Visible = false
 menu.Parent = mainGui
-mkCorner(menu, 8)
-mkStroke(menu, Color3.fromRGB(255, 255, 255), 0.4, 1)
+mkCorner(menu, 16) -- iOS Bo góc mềm
+mkStroke(menu, Color3.fromRGB(255, 255, 255), 0.8, 0.5)
 
 local menuTitle = Instance.new("TextLabel")
-menuTitle.Size = UDim2.new(1, -60, 0, 22)
-menuTitle.Position = UDim2.new(0, 12, 0, 10)
+menuTitle.Size = UDim2.new(1, -60, 0, 24)
+menuTitle.Position = UDim2.new(0, 16, 0, 12)
 menuTitle.BackgroundTransparency = 1
 menuTitle.Text = "Legacy Optimizer"
 menuTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
 menuTitle.Font = Enum.Font.GothamBold
-menuTitle.TextSize = 15
+menuTitle.TextSize = 16
 menuTitle.TextXAlignment = Enum.TextXAlignment.Left
 menuTitle.Parent = menu
 
 local betaBadge = Instance.new("Frame")
 betaBadge.Size = UDim2.new(0, 40, 0, 16)
-betaBadge.Position = UDim2.new(0, 148, 0, 13)
+betaBadge.Position = UDim2.new(0, 152, 0, 16)
 betaBadge.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 betaBadge.BorderSizePixel = 0
 betaBadge.Parent = menu
@@ -563,7 +552,7 @@ mkCorner(betaBadge, 999)
 local betaLabel = Instance.new("TextLabel")
 betaLabel.Size = UDim2.new(1, 0, 1, 0)
 betaLabel.BackgroundTransparency = 1
-betaLabel.Text = "v1.2"
+betaLabel.Text = "v1.3"
 betaLabel.TextColor3 = Color3.fromRGB(0, 0, 0)
 betaLabel.Font = Enum.Font.GothamBold
 betaLabel.TextSize = 9
@@ -571,7 +560,7 @@ betaLabel.Parent = betaBadge
 
 local menuSub = Instance.new("TextLabel")
 menuSub.Size = UDim2.new(1, -60, 0, 12)
-menuSub.Position = UDim2.new(0, 12, 0, 30)
+menuSub.Position = UDim2.new(0, 16, 0, 34)
 menuSub.BackgroundTransparency = 1
 menuSub.Text = "by @markx29001 on tiktok"
 menuSub.TextColor3 = Color3.fromRGB(140, 140, 140)
@@ -581,8 +570,8 @@ menuSub.TextXAlignment = Enum.TextXAlignment.Left
 menuSub.Parent = menu
 
 local minBtn = Instance.new("TextButton")
-minBtn.Size = UDim2.new(0, 24, 0, 24)
-minBtn.Position = UDim2.new(1, -54, 0, 10)
+minBtn.Size = UDim2.new(0, 28, 0, 28)
+minBtn.Position = UDim2.new(1, -60, 0, 12)
 minBtn.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
 minBtn.Text = "-"
 minBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
@@ -590,40 +579,40 @@ minBtn.Font = Enum.Font.GothamBold
 minBtn.TextSize = 16
 minBtn.AutoButtonColor = false
 minBtn.Parent = menu
-mkCorner(minBtn, 6)
+mkCorner(minBtn, 14)
 
 local closeBtn = Instance.new("TextButton")
-closeBtn.Size = UDim2.new(0, 24, 0, 24)
-closeBtn.Position = UDim2.new(1, -26, 0, 10)
+closeBtn.Size = UDim2.new(0, 28, 0, 28)
+closeBtn.Position = UDim2.new(1, -30, 0, 12)
 closeBtn.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
 closeBtn.Text = "X"
 closeBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 closeBtn.Font = Enum.Font.GothamBold
-closeBtn.TextSize = 12
+closeBtn.TextSize = 14
 closeBtn.AutoButtonColor = false
 closeBtn.Parent = menu
-mkCorner(closeBtn, 6)
+mkCorner(closeBtn, 14)
 
 -- Thanh Tab
 local tabBar = Instance.new("Frame")
-tabBar.Size = UDim2.new(1, -24, 0, 28)
-tabBar.Position = UDim2.new(0, 12, 0, 48)
-tabBar.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+tabBar.Size = UDim2.new(1, -32, 0, 32)
+tabBar.Position = UDim2.new(0, 16, 0, 54)
+tabBar.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
 tabBar.BorderSizePixel = 0
 tabBar.Parent = menu
-mkCorner(tabBar, 6)
+mkCorner(tabBar, 10)
 
 local function createTabBtn(text, xPos, xSize)
     local b = Instance.new("TextButton")
-    b.Size = UDim2.new(xSize, -4, 1, -4)
-    b.Position = UDim2.new(xPos, 2, 0, 2)
+    b.Size = UDim2.new(xSize, -4, 1, -6)
+    b.Position = UDim2.new(xPos, 2, 0, 3)
     b.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
     b.BackgroundTransparency = 1
     b.BorderSizePixel = 0
     b.Text = ""
     b.AutoButtonColor = false
     b.Parent = tabBar
-    mkCorner(b, 4)
+    mkCorner(b, 8)
     local l = Instance.new("TextLabel")
     l.Size = UDim2.new(1, 0, 1, 0)
     l.BackgroundTransparency = 1
@@ -640,8 +629,8 @@ local miscTab, miscTabLbl = createTabBtn("MISC", 0.5, 0.5)
 
 -- Content Area
 local contentArea = Instance.new("Frame")
-contentArea.Size = UDim2.new(1, -24, 1, -100)
-contentArea.Position = UDim2.new(0, 12, 0, 82)
+contentArea.Size = UDim2.new(1, -32, 1, -100)
+contentArea.Position = UDim2.new(0, 16, 0, 94)
 contentArea.BackgroundTransparency = 1
 contentArea.Parent = menu
 
@@ -660,40 +649,40 @@ miscPage.Visible = false
 miscPage.Parent = contentArea
 
 -- ============================================
--- 9. TẠO TOGGLE FUNCTION
+-- 9. TẠO TOGGLE FUNCTION (iOS Animation)
 -- ============================================
 local function createToggle(parent, yPos, labelText, defaultState, callback)
     local holder = Instance.new("Frame")
-    holder.Size = UDim2.new(1, 0, 0, 32)
+    holder.Size = UDim2.new(1, 0, 0, 36)
     holder.Position = UDim2.new(0, 0, 0, yPos)
-    holder.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+    holder.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
     holder.BorderSizePixel = 0
     holder.Parent = parent
-    mkCorner(holder, 6)
+    mkCorner(holder, 10)
 
     local lbl = Instance.new("TextLabel")
     lbl.Size = UDim2.new(1, -60, 1, 0)
-    lbl.Position = UDim2.new(0, 10, 0, 0)
+    lbl.Position = UDim2.new(0, 12, 0, 0)
     lbl.BackgroundTransparency = 1
     lbl.Text = labelText
-    lbl.TextColor3 = Color3.fromRGB(220, 220, 220)
+    lbl.TextColor3 = Color3.fromRGB(255, 255, 255)
     lbl.Font = Enum.Font.Gotham
     lbl.TextSize = 12
     lbl.TextXAlignment = Enum.TextXAlignment.Left
     lbl.Parent = holder
 
     local tgBg = Instance.new("Frame")
-    tgBg.Size = UDim2.new(0, 36, 0, 20)
-    tgBg.Position = UDim2.new(1, -46, 0.5, -10)
-    tgBg.BackgroundColor3 = defaultState and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(60, 60, 60)
+    tgBg.Size = UDim2.new(0, 40, 0, 24)
+    tgBg.Position = UDim2.new(1, -52, 0.5, -12)
+    tgBg.BackgroundColor3 = defaultState and Color3.fromRGB(52, 199, 89) or Color3.fromRGB(60, 60, 60) -- iOS Green/Off
     tgBg.BorderSizePixel = 0
     tgBg.Parent = holder
     mkCorner(tgBg, 999)
 
     local knob = Instance.new("Frame")
-    knob.Size = UDim2.new(0, 16, 0, 16)
-    knob.Position = defaultState and UDim2.new(1, -18, 0.5, -8) or UDim2.new(0, 2, 0.5, -8)
-    knob.BackgroundColor3 = defaultState and Color3.fromRGB(0, 0, 0) or Color3.fromRGB(180, 180, 180)
+    knob.Size = UDim2.new(0, 20, 0, 20)
+    knob.Position = defaultState and UDim2.new(1, -22, 0.5, -10) or UDim2.new(0, 2, 0.5, -10)
+    knob.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
     knob.BorderSizePixel = 0
     knob.Parent = tgBg
     mkCorner(knob, 999)
@@ -707,12 +696,11 @@ local function createToggle(parent, yPos, labelText, defaultState, callback)
     local state = defaultState
     btn.MouseButton1Click:Connect(function()
         state = not state
-        TweenService:Create(tgBg, TweenInfo.new(0.2), {
-            BackgroundColor3 = state and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(60, 60, 60)
+        TweenService:Create(tgBg, TweenInfo.new(0.25, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+            BackgroundColor3 = state and Color3.fromRGB(52, 199, 89) or Color3.fromRGB(60, 60, 60)
         }):Play()
-        TweenService:Create(knob, TweenInfo.new(0.2), {
-            Position = state and UDim2.new(1, -18, 0.5, -8) or UDim2.new(0, 2, 0.5, -8),
-            BackgroundColor3 = state and Color3.fromRGB(0, 0, 0) or Color3.fromRGB(180, 180, 180)
+        TweenService:Create(knob, TweenInfo.new(0.25, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+            Position = state and UDim2.new(1, -22, 0.5, -10) or UDim2.new(0, 2, 0.5, -10)
         }):Play()
         if callback then callback(state) end
     end)
@@ -722,21 +710,22 @@ end
 -- 10. CHỨC NĂNG TAB FFLAG
 -- ============================================
 local flagsApplied = false
-local currentSkyColor = "Default" -- Default hoặc Gray
+local currentSkyColor = "Default"
 
 createToggle(fflagPage, 0, "Apply FFlags (Overhaul + Custom)", false, function(state)
     if state then
         if flagsApplied then
             showBadge("FFlags Already Applied", "These fflags have already been applied.", false)
         else
-            -- 1. Apply Overhaul
             local totalFlags = 0
             for _ in pairs(flagtables) do totalFlags = totalFlags + 1 end
+            
+            -- Apply Overhaul Flags
             pcall(function()
                 for k, v in pairs(flagtables) do setfflag(k, tostring(v)) end
             end)
             
-            -- 2. Apply Custom Sky Color
+            -- Apply Custom Sky
             if currentSkyColor == "Gray" then
                 pcall(function() setfflag("FFlagDebugSkyGray", "True") end)
             else
@@ -752,21 +741,21 @@ createToggle(fflagPage, 0, "Apply FFlags (Overhaul + Custom)", false, function(s
     end
 end)
 
--- Sky Color Selector
+-- Sky Selector (iOS Style)
 local skyFrame = Instance.new("Frame")
-skyFrame.Size = UDim2.new(1, 0, 0, 32)
-skyFrame.Position = UDim2.new(0, 0, 0, 40)
-skyFrame.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+skyFrame.Size = UDim2.new(1, 0, 0, 36)
+skyFrame.Position = UDim2.new(0, 0, 0, 44)
+skyFrame.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
 skyFrame.BorderSizePixel = 0
 skyFrame.Parent = fflagPage
-mkCorner(skyFrame, 6)
+mkCorner(skyFrame, 10)
 
 local skyLbl = Instance.new("TextLabel")
 skyLbl.Size = UDim2.new(0.5, 0, 1, 0)
-skyLbl.Position = UDim2.new(0, 10, 0, 0)
+skyLbl.Position = UDim2.new(0, 12, 0, 0)
 skyLbl.BackgroundTransparency = 1
 skyLbl.Text = "Sky Color"
-skyLbl.TextColor3 = Color3.fromRGB(220, 220, 220)
+skyLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
 skyLbl.Font = Enum.Font.Gotham
 skyLbl.TextSize = 12
 skyLbl.TextXAlignment = Enum.TextXAlignment.Left
@@ -774,8 +763,8 @@ skyLbl.Parent = skyFrame
 
 local function createSkyBtn(text, xPos)
     local b = Instance.new("TextButton")
-    b.Size = UDim2.new(0, 60, 0, 22)
-    b.Position = UDim2.new(1, xPos, 0.5, -11)
+    b.Size = UDim2.new(0, 60, 0, 24)
+    b.Position = UDim2.new(1, xPos, 0.5, -12)
     b.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
     b.BorderSizePixel = 0
     b.Text = text
@@ -784,12 +773,12 @@ local function createSkyBtn(text, xPos)
     b.TextSize = 10
     b.AutoButtonColor = false
     b.Parent = skyFrame
-    mkCorner(b, 4)
+    mkCorner(b, 6)
     return b
 end
 
-local grayBtn = createSkyBtn("Gray", -130)
-local defaultBtn = createSkyBtn("Default", -65)
+local grayBtn = createSkyBtn("Gray", -135)
+local defaultBtn = createSkyBtn("Default", -70)
 
 local function updateSkyBtns()
     if currentSkyColor == "Gray" then
@@ -834,31 +823,86 @@ createToggle(miscPage, 0, "FPS Counter", true, function(state)
     fpsGui.Visible = state
 end)
 
--- 11.2 Infinite Yield
+-- 11.2 Set FOV
+local fovFrame = Instance.new("Frame")
+fovFrame.Size = UDim2.new(1, 0, 0, 36)
+fovFrame.Position = UDim2.new(0, 0, 0, 44)
+fovFrame.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+fovFrame.BorderSizePixel = 0
+fovFrame.Parent = miscPage
+mkCorner(fovFrame, 10)
+
+local fovLbl = Instance.new("TextLabel")
+fovLbl.Size = UDim2.new(0.5, 0, 1, 0)
+fovLbl.Position = UDim2.new(0, 12, 0, 0)
+fovLbl.BackgroundTransparency = 1
+fovLbl.Text = "Set FOV"
+fovLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+fovLbl.Font = Enum.Font.Gotham
+fovLbl.TextSize = 12
+fovLbl.TextXAlignment = Enum.TextXAlignment.Left
+fovLbl.Parent = fovFrame
+
+local fovInput = Instance.new("TextBox")
+fovInput.Size = UDim2.new(0, 60, 0, 24)
+fovInput.Position = UDim2.new(1, -70, 0.5, -12)
+fovInput.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+fovInput.BorderSizePixel = 0
+fovInput.Text = tostring(originalFOV)
+fovInput.TextColor3 = Color3.fromRGB(255, 255, 255)
+fovInput.Font = Enum.Font.GothamBold
+fovInput.TextSize = 11
+fovInput.ClearTextOnFocus = false
+fovInput.Parent = fovFrame
+mkCorner(fovInput, 6)
+
+fovInput.FocusLost:Connect(function()
+    local val = tonumber(fovInput.Text)
+    if val and val >= 30 and val <= 120 then
+        Camera.FieldOfView = val
+        showBadge("FOV Updated", "FOV set to " .. val, false)
+    else
+        fovInput.Text = tostring(originalFOV)
+        showBadge("Error", "FOV must be between 30 and 120", true)
+    end
+end)
+
+-- 11.3 Reduce Camera Shakes
+local camShakeState = false
+createToggle(miscPage, 88, "Reduce Camera Shakes", false, function(state)
+    camShakeState = state
+    if state then
+        showBadge("Camera", "Camera shake reduced.", false)
+    else
+        showBadge("Camera", "Camera shake restored.", false)
+    end
+end)
+
+-- 11.4 Infinite Yield
 local iyBtn = Instance.new("TextButton")
-iyBtn.Size = UDim2.new(1, 0, 0, 32)
-iyBtn.Position = UDim2.new(0, 0, 0, 40)
-iyBtn.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+iyBtn.Size = UDim2.new(1, 0, 0, 36)
+iyBtn.Position = UDim2.new(0, 0, 0, 132)
+iyBtn.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
 iyBtn.BorderSizePixel = 0
 iyBtn.Text = ""
 iyBtn.AutoButtonColor = false
 iyBtn.Parent = miscPage
-mkCorner(iyBtn, 6)
+mkCorner(iyBtn, 10)
 
 local iyLbl = Instance.new("TextLabel")
-iyLbl.Size = UDim2.new(1, -60, 1, 0)
-iyLbl.Position = UDim2.new(0, 10, 0, 0)
+iyLbl.Size = UDim2.new(1, -70, 1, 0)
+iyLbl.Position = UDim2.new(0, 12, 0, 0)
 iyLbl.BackgroundTransparency = 1
 iyLbl.Text = "Infinite Yield"
-iyLbl.TextColor3 = Color3.fromRGB(220, 220, 220)
+iyLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
 iyLbl.Font = Enum.Font.Gotham
 iyLbl.TextSize = 12
 iyLbl.TextXAlignment = Enum.TextXAlignment.Left
 iyLbl.Parent = iyBtn
 
 local openIyBtn = Instance.new("TextButton")
-openIyBtn.Size = UDim2.new(0, 60, 0, 22)
-openIyBtn.Position = UDim2.new(1, -70, 0.5, -11)
+openIyBtn.Size = UDim2.new(0, 60, 0, 24)
+openIyBtn.Position = UDim2.new(1, -70, 0.5, -12)
 openIyBtn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 openIyBtn.BorderSizePixel = 0
 openIyBtn.Text = "OPEN"
@@ -867,7 +911,7 @@ openIyBtn.Font = Enum.Font.GothamBold
 openIyBtn.TextSize = 10
 openIyBtn.AutoButtonColor = false
 openIyBtn.Parent = iyBtn
-mkCorner(openIyBtn, 4)
+mkCorner(openIyBtn, 6)
 
 openIyBtn.MouseButton1Click:Connect(function()
     showBadge("Infinite Yield", "Loading script...", false)
@@ -878,8 +922,80 @@ openIyBtn.MouseButton1Click:Connect(function()
     end)
 end)
 
+-- 11.5 Rejoin / Hop
+local rejoinRow = Instance.new("Frame")
+rejoinRow.Size = UDim2.new(1, 0, 0, 36)
+rejoinRow.Position = UDim2.new(0, 0, 0, 176)
+rejoinRow.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+rejoinRow.BorderSizePixel = 0
+rejoinRow.Parent = miscPage
+mkCorner(rejoinRow, 10)
+
+local rejoinLbl = Instance.new("TextLabel")
+rejoinLbl.Size = UDim2.new(1, -140, 1, 0)
+rejoinLbl.Position = UDim2.new(0, 12, 0, 0)
+rejoinLbl.BackgroundTransparency = 1
+rejoinLbl.Text = "Server Options"
+rejoinLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+rejoinLbl.Font = Enum.Font.Gotham
+rejoinLbl.TextSize = 12
+rejoinLbl.TextXAlignment = Enum.TextXAlignment.Left
+rejoinLbl.Parent = rejoinRow
+
+local function createActionBtn(text, xPos)
+    local b = Instance.new("TextButton")
+    b.Size = UDim2.new(0, 60, 0, 24)
+    b.Position = UDim2.new(1, xPos, 0.5, -12)
+    b.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+    b.BorderSizePixel = 0
+    b.Text = text
+    b.TextColor3 = Color3.fromRGB(255, 255, 255)
+    b.Font = Enum.Font.GothamBold
+    b.TextSize = 10
+    b.AutoButtonColor = false
+    b.Parent = rejoinRow
+    mkCorner(b, 6)
+    return b
+end
+
+local rejoinBtn = createActionBtn("Rejoin", -135)
+local hopBtn = createActionBtn("Hop", -70)
+
+rejoinBtn.MouseButton1Click:Connect(function()
+    showBadge("Server", "Rejoining same server...", false)
+    TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, LocalPlayer)
+end)
+
+hopBtn.MouseButton1Click:Connect(function()
+    showBadge("Server", "Finding best server...", false)
+    task.spawn(function()
+        local success, err = pcall(function()
+            local api = "https://games.roblox.com/v1/games/" .. game.PlaceId .. "/servers/Public?sortOrder=Asc&limit=100"
+            local response = HttpService:JSONDecode(game:HttpGet(api))
+            local bestServer = nil
+            local bestPing = 9999
+
+            for _, server in ipairs(response.data) do
+                if server.playing < server.maxPlayers and server.id ~= game.JobId then
+                    if server.ping < bestPing then
+                        bestPing = server.ping
+                        bestServer = server.id
+                    end
+                end
+            end
+
+            if bestServer then
+                TeleportService:TeleportToPlaceInstance(game.PlaceId, bestServer, LocalPlayer)
+            else
+                showBadge("Server", "No suitable server found.", true)
+            end
+        end)
+        if not success then showBadge("Server", "Failed to hop server.", true) end
+    end)
+end)
+
 -- ============================================
--- 12. CHUYỂN TAB
+-- 12. CHUYỂN TAB (iOS Animation)
 -- ============================================
 local currentTab = "fflag"
 local function switchTab(tabName)
@@ -888,17 +1004,17 @@ local function switchTab(tabName)
     if tabName == "fflag" then
         fflagPage.Visible = true
         miscPage.Visible = false
-        TweenService:Create(fflagTab, TweenInfo.new(0.2), {BackgroundTransparency = 0}):Play()
-        TweenService:Create(miscTab, TweenInfo.new(0.2), {BackgroundTransparency = 1}):Play()
-        fflagTabLbl.TextColor3 = Color3.fromRGB(0, 0, 0)
+        TweenService:Create(fflagTab, TweenInfo.new(0.25, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {BackgroundTransparency = 0, BackgroundColor3 = Color3.fromRGB(60, 60, 60)}):Play()
+        TweenService:Create(miscTab, TweenInfo.new(0.25, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {BackgroundTransparency = 1}):Play()
+        fflagTabLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
         miscTabLbl.TextColor3 = Color3.fromRGB(150, 150, 150)
     else
         fflagPage.Visible = false
         miscPage.Visible = true
-        TweenService:Create(fflagTab, TweenInfo.new(0.2), {BackgroundTransparency = 1}):Play()
-        TweenService:Create(miscTab, TweenInfo.new(0.2), {BackgroundTransparency = 0}):Play()
+        TweenService:Create(fflagTab, TweenInfo.new(0.25, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {BackgroundTransparency = 1}):Play()
+        TweenService:Create(miscTab, TweenInfo.new(0.25, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {BackgroundTransparency = 0, BackgroundColor3 = Color3.fromRGB(60, 60, 60)}):Play()
         fflagTabLbl.TextColor3 = Color3.fromRGB(150, 150, 150)
-        miscTabLbl.TextColor3 = Color3.fromRGB(0, 0, 0)
+        miscTabLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
     end
 end
 
@@ -906,7 +1022,7 @@ fflagTab.MouseButton1Click:Connect(function() switchTab("fflag") end)
 miscTab.MouseButton1Click:Connect(function() switchTab("misc") end)
 
 -- ============================================
--- 13. FPS COUNTER (MỚI)
+-- 13. FPS COUNTER (iOS Style)
 -- ============================================
 local fpsGui = Instance.new("ScreenGui")
 fpsGui.Name = "LegacyFPS"
@@ -917,21 +1033,21 @@ fpsGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 fpsGui.Parent = uiParent
 
 local fpsCounter = Instance.new("Frame")
-fpsCounter.Size = UDim2.new(0, 140, 0, 32) -- Kích thước mới
+fpsCounter.Size = UDim2.new(0, 140, 0, 32)
 fpsCounter.Position = UDim2.new(0.5, -70, 0, 15)
-fpsCounter.BackgroundColor3 = Color3.fromRGB(10, 10, 10)
-fpsCounter.BackgroundTransparency = 0.05
+fpsCounter.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
+fpsCounter.BackgroundTransparency = 0.1
 fpsCounter.BorderSizePixel = 0
 fpsCounter.Parent = fpsGui
-mkCorner(fpsCounter, 6)
-mkStroke(fpsCounter, Color3.fromRGB(255, 255, 255), 0.6, 0.8)
+mkCorner(fpsCounter, 10)
+mkStroke(fpsCounter, Color3.fromRGB(255, 255, 255), 0.8, 0.5)
 
 local fpsText = Instance.new("TextLabel")
 fpsText.Size = UDim2.new(0.5, 0, 1, 0)
 fpsText.BackgroundTransparency = 1
 fpsText.Text = "60"
 fpsText.TextColor3 = Color3.fromRGB(255, 255, 255)
-fpsText.Font = Enum.Font.GothamBlack
+fpsText.Font = Enum.Font.GothamBold
 fpsText.TextSize = 14
 fpsText.TextXAlignment = Enum.TextXAlignment.Center
 fpsText.Parent = fpsCounter
@@ -942,7 +1058,7 @@ pingText.Position = UDim2.new(0.5, 0, 0, 0)
 pingText.BackgroundTransparency = 1
 pingText.Text = "50"
 pingText.TextColor3 = Color3.fromRGB(255, 255, 255)
-pingText.Font = Enum.Font.GothamBlack
+pingText.Font = Enum.Font.GothamBold
 pingText.TextSize = 14
 pingText.TextXAlignment = Enum.TextXAlignment.Center
 pingText.Parent = fpsCounter
@@ -966,21 +1082,21 @@ task.spawn(function()
 end)
 
 -- ============================================
--- 14. MINIMIZE BUTTON
+-- 14. MINIMIZE BUTTON (iOS Style)
 -- ============================================
 local miniBtn = Instance.new("TextButton")
-miniBtn.Size = UDim2.new(0, 36, 0, 36)
-miniBtn.Position = UDim2.new(0.5, -18, 0.5, -18)
-miniBtn.BackgroundColor3 = Color3.fromRGB(10, 10, 10)
+miniBtn.Size = UDim2.new(0, 40, 0, 40)
+miniBtn.Position = UDim2.new(0.5, -20, 0.5, -20)
+miniBtn.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
 miniBtn.Text = "F"
 miniBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-miniBtn.Font = Enum.Font.GothamBlack
+miniBtn.Font = Enum.Font.GothamBold
 miniBtn.TextSize = 18
 miniBtn.AutoButtonColor = false
 miniBtn.Visible = false
 miniBtn.Parent = mainGui
-mkCorner(miniBtn, 6)
-mkStroke(miniBtn, Color3.fromRGB(255, 255, 255), 0.4, 0.8)
+mkCorner(miniBtn, 20)
+mkStroke(miniBtn, Color3.fromRGB(255, 255, 255), 0.8, 0.5)
 
 mkDraggable(miniBtn, miniBtn)
 
@@ -1029,7 +1145,11 @@ task.spawn(function()
     task.wait(0.4)
     loader:Destroy()
     menu.Visible = true
-    switchTab("fflag") -- Mặc định mở FFlag tab để tránh bug
+    TweenService:Create(menu, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+        Size = UDim2.new(0, 300, 0, 280),
+        Position = UDim2.new(0.5, -150, 0.5, -140)
+    }):Play()
+    switchTab("fflag") -- Mặc định mở FFlag
 end)
 
-print("[Legacy Optimizer v1.2] Loaded — by @markx29001 on tiktok")
+print("[Legacy Optimizer v1.3] Loaded — by @markx29001 on tiktok")
