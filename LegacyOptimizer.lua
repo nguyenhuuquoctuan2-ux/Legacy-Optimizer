@@ -59,6 +59,7 @@ local IS_FPS_ENABLED = true
 local IS_SHAKE_REDUCED = false
 local ORIGINAL_FOV = Camera.FieldOfView
 local FLAGS_APPLIED = false
+local FPS_GUI = nil
 
 -- ============================================
 -- 3. FFLAGS DATABASE (Toàn bộ FFlag đã cung cấp)
@@ -246,7 +247,7 @@ local function mkDraggable(frame, handle)
 end
 
 -- ============================================
--- 5. iOS NOTIFICATION SYSTEM (Dynamic Island Style)
+-- 5. iOS NOTIFICATION SYSTEM (Dynamic Island Style, không blur)
 -- ============================================
 local notifGui = Instance.new("ScreenGui")
 notifGui.Name = "LegacyNotif"
@@ -277,7 +278,6 @@ local function showNotif(title, msg, isError)
     container.Parent = notifGui
     container.ZIndex = 1000
 
-    -- Glassmorphism background
     local bg = Instance.new("Frame")
     bg.Size = UDim2.new(1, 0, 1, 0)
     bg.BackgroundColor3 = Color3.fromRGB(28, 28, 32)
@@ -286,19 +286,9 @@ local function showNotif(title, msg, isError)
     bg.Parent = container
     mkCorner(bg, 20)
 
-    -- Blur effect (nếu executor hỗ trợ)
-    pcall(function()
-        local blur = Instance.new("BlurEffect")
-        blur.Size = 8
-        blur.Parent = Lighting
-        task.delay(3.5, function() pcall(function() blur:Destroy() end) end)
-    end)
-
-    -- Stroke viền sáng
     local strokeColor = isError and Color3.fromRGB(255, 69, 58) or Color3.fromRGB(48, 209, 88)
     mkStroke(bg, strokeColor, 0.7, 0.8)
 
-    -- Icon tròn
     local icon = Instance.new("Frame")
     icon.Size = UDim2.new(0, 36, 0, 36)
     icon.Position = UDim2.new(0, 16, 0.5, -18)
@@ -317,7 +307,6 @@ local function showNotif(title, msg, isError)
     iconLbl.TextSize = 18
     iconLbl.Parent = icon
 
-    -- Title
     local titleLbl = Instance.new("TextLabel")
     titleLbl.Size = UDim2.new(1, -80, 0, 20)
     titleLbl.Position = UDim2.new(0, 62, 0, 12)
@@ -329,7 +318,6 @@ local function showNotif(title, msg, isError)
     titleLbl.TextXAlignment = Enum.TextXAlignment.Left
     titleLbl.Parent = bg
 
-    -- Message
     local msgLbl = Instance.new("TextLabel")
     msgLbl.Size = UDim2.new(1, -80, 0, 28)
     msgLbl.Position = UDim2.new(0, 62, 0, 32)
@@ -347,7 +335,6 @@ local function showNotif(title, msg, isError)
     table.insert(activeNotifs, 1, data)
     updateNotifs()
 
-    -- Slide in
     TweenService:Create(container, TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
         Position = UDim2.new(0.5, -NOTIF_W/2, 0, 40)
     }):Play()
@@ -375,7 +362,7 @@ if not setfflag then
 end
 
 -- ============================================
--- 7. ENGINE OPTIMIZATION (Potato / TSB Style)
+-- 7. ENGINE OPTIMIZATION (Potato Style, giảm chói)
 -- ============================================
 local optimizeActive = false
 
@@ -383,7 +370,21 @@ local function startEngineOptimizations()
     if optimizeActive then return end
     optimizeActive = true
 
-    -- 7.1. Rendering settings
+    -- 7.1. Chuyển Lighting sang Voxel (giảm chói, tăng FPS)
+    pcall(function()
+        Lighting.Technology = Enum.Technology.Voxel
+        Lighting.GlobalShadows = false
+        Lighting.FogEnd = 999999999
+        Lighting.FogStart = 0
+        Lighting.Brightness = 1
+        Lighting.Ambient = Color3.fromRGB(100, 100, 100)
+        Lighting.OutdoorAmbient = Color3.fromRGB(100, 100, 100)
+        Lighting.ShadowSoftness = 0
+        Lighting.EnvironmentDiffuseScale = 0
+        Lighting.EnvironmentSpecularScale = 0
+    end)
+
+    -- 7.2. Rendering settings
     pcall(function()
         settings().Rendering.QualityLevel = Enum.QualityLevel.Level01
         settings().Rendering.MeshPartDetailLevel = Enum.MeshPartDetailLevel.Level01
@@ -391,24 +392,23 @@ local function startEngineOptimizations()
         settings().Rendering.EagerBulkExecution = true
     end)
 
-    -- 7.2. Streaming
+    -- 7.3. Streaming
     pcall(function()
         Workspace.StreamingEnabled = true
         Workspace.StreamingTargetRadius = 80
         Workspace.StreamingMinRadius = 40
     end)
 
-    -- 7.3. Xóa PostEffect, Sky, Atmosphere
+    -- 7.4. Xóa PostEffect, Sky, Atmosphere, Clouds
     pcall(function()
         for _, v in ipairs(Lighting:GetChildren()) do
             if v:IsA("PostEffect") or v:IsA("Sky") or v:IsA("Atmosphere") or v:IsA("Clouds") then
                 v:Destroy()
             end
         end
-        Lighting.GlobalShadows = false
     end)
 
-    -- 7.4. Tối ưu Terrain: Xóa gợn sóng, giữ màu nước
+    -- 7.5. Tối ưu Terrain: Xóa gợn sóng, giữ màu nước
     pcall(function()
         if Terrain then
             Terrain.WaterWaveSize = 0
@@ -419,7 +419,7 @@ local function startEngineOptimizations()
         end
     end)
 
-    -- 7.5. Dọn rác Workspace
+    -- 7.6. Dọn rác Workspace (Potato style)
     local charModels = {}
     local function watchChar(plr)
         if plr.Character then charModels[plr.Character] = true end
@@ -454,7 +454,7 @@ local function startEngineOptimizations()
             pcall(function() v:Destroy() end)
         elseif cn == "Part" or cn == "MeshPart" or cn == "UnionOperation" or cn == "WedgePart" then
             pcall(function()
-                v.Material = Enum.Material.SmoothPlastic
+                v.Material = Enum.Material.Plastic
                 v.Reflectance = 0
                 v.CastShadow = false
             end)
@@ -473,7 +473,7 @@ local function startEngineOptimizations()
         task.defer(function() pcall(function() handleObject(v) end) end)
     end)
 
-    -- 7.6. Culling (Ẩn Part xa)
+    -- 7.7. Culling (Ẩn Part xa)
     local CULL_DIST_SQ = 70 * 70
     local culled = {}
     task.spawn(function()
@@ -502,7 +502,7 @@ local function startEngineOptimizations()
         end
     end)
 
-    -- 7.7. Tắt Sound xa
+    -- 7.8. Tắt Sound xa
     task.spawn(function()
         while true do
             task.wait(8)
@@ -522,7 +522,7 @@ local function startEngineOptimizations()
         end
     end)
 
-    -- 7.8. Giới hạn Light
+    -- 7.9. Giới hạn Light
     pcall(function()
         local count = 0
         for _, v in ipairs(Lighting:GetDescendants()) do
@@ -533,7 +533,7 @@ local function startEngineOptimizations()
         end
     end)
 
-    -- 7.9. Anti-AFK
+    -- 7.10. Anti-AFK
     pcall(function()
         LocalPlayer.Idled:Connect(function()
             pcall(function()
@@ -552,7 +552,7 @@ local function startEngineOptimizations()
         end
     end)
 
-    -- 7.10. GC chậm
+    -- 7.11. GC chậm
     task.spawn(function()
         while true do
             task.wait(60)
@@ -635,12 +635,12 @@ task.spawn(function()
 end)
 
 -- ============================================
--- 9. MAIN MENU (2 Tabs)
+-- 9. MAIN MENU (Title xám, nền đen)
 -- ============================================
 local menu = Instance.new("Frame")
 menu.Size = UDim2.new(0, 300, 0, 340)
 menu.Position = UDim2.new(0.5, -150, 0.5, -170)
-menu.BackgroundColor3 = Color3.fromRGB(22, 22, 26)
+menu.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
 menu.BorderSizePixel = 0
 menu.Visible = false
 menu.Parent = mainGui
@@ -655,13 +655,13 @@ task.spawn(function()
     end
 end)
 
--- Title Bar
+-- Title Bar (màu xám)
 local menuTitle = Instance.new("TextLabel")
 menuTitle.Size = UDim2.new(1, -60, 0, 26)
 menuTitle.Position = UDim2.new(0, 16, 0, 12)
 menuTitle.BackgroundTransparency = 1
 menuTitle.Text = "Legacy Optimizer"
-menuTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
+menuTitle.TextColor3 = Color3.fromRGB(180, 180, 180)
 menuTitle.Font = Enum.Font.GothamBold
 menuTitle.TextSize = 16
 menuTitle.TextXAlignment = Enum.TextXAlignment.Left
@@ -841,11 +841,12 @@ createToggle(fflagPage, 0, "Apply FFlags", false, function(state)
             
             -- Sky xám tự động
             pcall(function()
-                Lighting.Brightness = 2
-                Lighting.Ambient = Color3.fromRGB(128, 128, 128)
-                Lighting.OutdoorAmbient = Color3.fromRGB(128, 128, 128)
-                Lighting.EnvironmentDiffuseScale = 0.5
-                Lighting.EnvironmentSpecularScale = 0.5
+                Lighting.Technology = Enum.Technology.Voxel
+                Lighting.Brightness = 1
+                Lighting.Ambient = Color3.fromRGB(100, 100, 100)
+                Lighting.OutdoorAmbient = Color3.fromRGB(100, 100, 100)
+                Lighting.EnvironmentDiffuseScale = 0
+                Lighting.EnvironmentSpecularScale = 0
             end)
             
             FLAGS_APPLIED = true
@@ -860,12 +861,15 @@ end)
 -- ============================================
 -- 12. CHỨC NĂNG TAB MISC
 -- ============================================
+-- FPS Counter (dùng fpsGui.Enabled)
 createToggle(miscPage, 0, "FPS Counter", true, function(state)
     IS_FPS_ENABLED = state
-    fpsGui.Visible = state
+    if FPS_GUI then
+        FPS_GUI.Enabled = state
+    end
 end)
 
--- Reduce Camera Shakes (Fixed)
+-- Reduce Camera Shakes (chuẩn xác)
 createToggle(miscPage, 46, "Reduce Camera Shakes", false, function(state)
     IS_SHAKE_REDUCED = state
     if state then
@@ -961,7 +965,7 @@ copyBtn.MouseButton1Click:Connect(function()
     end
 end)
 
--- Rejoin (Fixed - dùng TeleportToPlaceInstance)
+-- Rejoin
 local rejoinBtn = Instance.new("TextButton")
 rejoinBtn.Size = UDim2.new(1, 0, 0, 40)
 rejoinBtn.Position = UDim2.new(0, 0, 0, 184)
@@ -1037,7 +1041,7 @@ fflagTab.MouseButton1Click:Connect(function() switchTab("fflag") end)
 miscTab.MouseButton1Click:Connect(function() switchTab("misc") end)
 
 -- ============================================
--- 15. FPS COUNTER (Tắt được bằng biến global)
+-- 15. FPS COUNTER (Tắt được bằng Enabled)
 -- ============================================
 local fpsGui = Instance.new("ScreenGui")
 fpsGui.Name = "LegacyFPS"
@@ -1046,6 +1050,7 @@ fpsGui.IgnoreGuiInset = true
 fpsGui.DisplayOrder = 2147483647
 fpsGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 fpsGui.Parent = uiParent
+FPS_GUI = fpsGui
 
 local fpsCounter = Instance.new("Frame")
 fpsCounter.Size = UDim2.new(0, 140, 0, 34)
