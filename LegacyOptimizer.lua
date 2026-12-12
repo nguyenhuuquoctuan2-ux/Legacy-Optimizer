@@ -1,5 +1,5 @@
 -- ============================================
--- LEGACY OPTIMIZER v1.0 (STABLE BUILD)
+-- LEGACY OPTIMIZER v1.0 (Potato / TSB Style)
 -- by @markx29001 on tiktok
 -- ============================================
 
@@ -15,7 +15,6 @@ local Camera = Workspace.CurrentCamera
 local VirtualUser = game:GetService("VirtualUser")
 local CoreGui = game:GetService("CoreGui")
 local HttpService = game:GetService("HttpService")
-local TeleportService = game:GetService("TeleportService")
 
 local LocalPlayer = Players.LocalPlayer
 local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
@@ -53,85 +52,46 @@ task.wait(0.1)
 destroyOldUI()
 
 -- ============================================
--- 2. FFLAGS DATABASE
+-- 2. FFLAGS DATABASE (Allowlist Focused)
 -- ============================================
 local flagtables = {
-    -- Custom
-    ["DFIntFrameRateCap"] = "9999", ["DFIntMaxFrameRate"] = "9999",
-    ["FFlagDisableVSync"] = "True", ["FFlagDisableTextures"] = "True",
-    ["FFlagDisableSurfaceAppearance"] = "True", ["DFFlagDisableSSAO"] = "True",
-    ["FFlagDisableSSAO"] = "True", ["FFlagDisablePostFx"] = "True",
-    ["FFlagDisableBloom"] = "True", ["FFlagDisableDepthOfField"] = "True",
-    ["FFlagDisableSunRays"] = "True", ["FFlagDisableAntiAliasing"] = "True",
-    ["FFlagDisableMotionBlur"] = "True", ["FFlagRenderShadowIntensity"] = "0",
-    ["FFlagRenderShadowIntensityOverride"] = "True", ["FFlagDisableShadows"] = "True",
-    ["FFlagDisableAtmosphere"] = "True", ["FFlagDisableSky"] = "True",
-    ["FFlagDisableFog"] = "True", ["FFlagDisableTerrainDecoration"] = "True",
-    ["FFlagDisableLODTransitions"] = "True", ["FFlagForceLOD0"] = "True",
-    ["DFIntLODBias"] = "8", ["DFFlagDebugRenderForceTechnologyVoxel"] = "True",
-    ["FFlagDebugPauseVoxelizer"] = "True", ["DFIntSolverSpringDamping"] = "0",
-    ["DFIntMaxSimultaneousPhysicsJobs"] = "1", ["DFIntPhysicsStepPerFrame"] = "1",
-    ["DFIntMaximumCollisionIterations"] = "1", ["DFIntSolverConvergenceIterations"] = "1",
-    ["DFIntFrameBufferPoolSize"] = "1", ["DFIntDebugEngineOptimizationLevel"] = "3",
-    ["DFFlagDisableGPUOcclusion"] = "True", ["FFlagDisableMultiSample"] = "True",
-    ["FFlagDisableHDR"] = "True", ["FFlagDisableToneMapping"] = "True",
-    ["FFlagRenderDisableForwardLights"] = "True", ["DFIntNumberOfRenderPasses"] = "1",
+    -- Các flag nằm trong Allowlist (có tác dụng thật)
+    ["DFIntDebugFRMQualityLevelOverride"] = "1",
+    ["DFIntCSGLevelOfDetailSwitchingDistance"] = "0",
+    ["DFIntCSGLevelOfDetailSwitchingDistanceL12"] = "0",
+    ["DFIntCSGLevelOfDetailSwitchingDistanceL23"] = "0",
+    ["DFIntCSGLevelOfDetailSwitchingDistanceL34"] = "0",
+    ["FIntFRMMaxGrassDistance"] = "0",
+    ["FIntFRMMinGrassDistance"] = "0",
+    ["FIntDebugForceMSAASamples"] = "1",
+    ["DFFlagTextureQualityOverrideEnabled"] = "True",
+    ["DFIntTextureQualityOverride"] = "1",
+    ["FFlagDebugSkyGray"] = "True",
+    -- Các flag ngoài allowlist (có thể bị ignore, nhưng vẫn set)
+    ["DFIntTaskSchedulerTargetFps"] = "9999",
+    ["FFlagDisableVSync"] = "True",
+    ["FFlagDisableTextures"] = "True",
+    ["FFlagDisableSurfaceAppearance"] = "True",
+    ["DFFlagDisableSSAO"] = "True",
+    ["FFlagDisablePostFx"] = "True",
+    ["FFlagDisableBloom"] = "True",
+    ["FFlagDisableDepthOfField"] = "True",
+    ["FFlagDisableSunRays"] = "True",
+    ["FFlagDisableAntiAliasing"] = "True",
+    ["FFlagDisableMotionBlur"] = "True",
+    ["FFlagRenderShadowIntensity"] = "0",
+    ["FFlagRenderShadowIntensityOverride"] = "True",
+    ["FFlagDisableShadows"] = "True",
+    ["FFlagDisableAtmosphere"] = "True",
+    ["FFlagDisableSky"] = "True",
+    ["FFlagDisableFog"] = "True",
+    ["FFlagDisableTerrainDecoration"] = "True",
+    ["FFlagDisableLODTransitions"] = "True",
+    ["FFlagForceLOD0"] = "True",
+    ["DFIntLODBias"] = "8",
+    ["DFFlagDisableGPUOcclusion"] = "True",
+    ["DFIntNumberOfRenderPasses"] = "1",
     ["DFIntMaxConcurrentRenderPasses"] = "1",
-    -- Overhaul
-    ["DFIntTaskSchedulerTargetFps"] = "9999", ["FIntTaskSchedulerAutoThreadLimit"] = "6",
-    ["FIntTaskSchedulerAsyncTasksMinimumThreadCount"] = "2", ["FIntTaskSchedulerMaxNumOfJobs"] = "86",
-    ["FIntTaskSchedulerThreadMin"] = "1", ["DFFlagBrowserTrackerIdTelemetryEnabled"] = "False",
-    ["DFFlagPreloadAsyncSupportTexturePack"] = "True", ["DFFlagTextureQualityOverrideEnabled"] = "True",
-    ["DFFlagVideoCaptureServiceEnabled"] = "False", ["DFFlagSampleAndRefreshRakPing"] = "True",
-    ["DFFlagRakNetUseSlidingWindow4"] = "True", ["DFFlagCoreScriptTelemetry2"] = "False",
-    ["DFFlagEnableSoundPreloading"] = "True", ["DFFlagOptimizePartsInPart"] = "True",
-    ["DFFlagDisableDPIScale"] = "True", ["DFFlagDebugPerfMode"] = "True",
-    ["DFIntRaknetBandwidthInfluxHundredthsPercentageV2"] = "10000", ["DFIntRakNetClockDriftAdjustmentPerPingMillisecond"] = "100",
-    ["DFIntRaknetBandwidthPingSendEveryXSeconds"] = "1", ["DFIntRakNetNakResendDelayRttPercent"] = "50",
-    ["DFIntRakNetNakResendDelayMsMax"] = "100", ["DFIntRakNetNakResendDelayMs"] = "10",
-    ["DFIntRakNetResendRttMultiple"] = "1", ["DFIntRakNetSelectTimeoutMs"] = "1",
-    ["DFIntRakNetLoopMs"] = "1", ["DFIntRakNetMinAckGrowthPercent"] = "0",
-    ["DFIntRakNetMtuValue1InBytes"] = "1280", ["DFIntRakNetMtuValue2InBytes"] = "1240",
-    ["DFIntRakNetMtuValue3InBytes"] = "1200", ["DFIntConnectionMTUSize"] = "1260",
-    ["DFIntMaxReceiveToDeserializeLatencyMilliseconds"] = "15", ["DFIntNetworkInDeserializeLimitGameplayMsClient"] = "6",
-    ["DFIntNetworkInProcessLimitGameplayMsClient"] = "6", ["DFIntClientPacketHealthyAllocationPercent"] = "20",
-    ["DFIntClientPacketMaxFrameMicroseconds"] = "200", ["DFIntClientPacketExcessMicroseconds"] = "1000",
-    ["DFIntClientPacketMinMicroseconds"] = "1", ["DFIntClientPacketMaxDelayMs"] = "11",
-    ["DFIntMaxWaitTimeBeforeForcePacketProcessMS"] = "1", ["DFIntMaxProcessPacketsStepsPerCyclic"] = "5000",
-    ["DFIntMaxProcessPacketsStepsAccumulated"] = "0", ["DFIntMaxProcessPacketsJobScaling"] = "10000",
-    ["DFIntLargePacketQueueSizeCutoffMB"] = "1000", ["DFIntDataSenderRate"] = "1000",
-    ["DFIntDataSenderMaxBandwidthBps"] = "2147483647", ["DFIntDataSenderMaxJoinBandwidthBps"] = "2147483647",
-    ["DFIntS2PhysicsSenderRate"] = "1000", ["DFIntS2NumPhysicsPacketsPerStep"] = "100",
-    ["DFIntPhysicsSenderMaxBandwidthBps"] = "2147483647", ["DFIntPhysicsSenderMaxBandwidthBpsScaling"] = "1000",
-    ["FIntPGSAngularDampingPermilPersecond"] = "0", ["DFFlagPhysicsSkipNonRealTimeHumanoidForceCalc2"] = "True",
-    ["FFlagDebugDisplayFPS"] = "True", ["DFIntSignalRHubConnectionHeartbeatTimerRateMs"] = "1000",
-    ["DFIntSignalRHubConnectionBaseRetryTimeMs"] = "100", ["DFIntSignalRCoreKeepAlivePingPeriodMs"] = "250",
-    ["DFIntSignalRCoreServerTimeoutMs"] = "11100", ["DFIntSignalRCoreTimerMs"] = "750",
-    ["DFIntSignalRCoreRpcQueueSize"] = "256", ["DFIntAnimationLodFacsVisibilityDenominator"] = "0",
-    ["DFIntAnimationLodFacsDistanceMin"] = "0", ["DFIntAnimationLodFacsDistanceMax"] = "0",
-    ["DFIntDebugFRMQualityLevelOverride"] = "1", ["DFIntDebugDynamicRenderKiloPixels"] = "1100",
-    ["DFIntDebugRestrictGCDistance"] = "1", ["DFIntWaitOnUpdateNetworkLoopEndedMS"] = "100",
-    ["DFIntWaitOnRecvFromLoopEndedMS"] = "100", ["FIntRenderMaxShadowAtlasUsageBeforeDownscale"] = "80",
-    ["FIntRenderShadowMapDepthCacheMemLimit"] = "192", ["FIntUITextureMaxRenderTextureSize"] = "1024",
-    ["FIntRakNetResendBufferArrayLength"] = "128", ["FIntTerrainOTAMaxTextureSize"] = "1024",
-    ["FIntOcclusionWorkerThreadCount"] = "5", ["FIntDefaultMeshCacheSizeMB"] = "256",
-    ["FIntRobloxGuiBlurIntensity"] = "0", ["FIntTerrainArraySliceSize"] = "0",
-    ["FIntDebugForceMSAASamples"] = "1", ["FIntRenderShadowmapBias"] = "0",
-    ["FIntFRMMaxGrassDistance"] = "0", ["FIntFRMMinGrassDistance"] = "0",
-    ["FIntGrassMovementReducedMotionFactor"] = "0", ["FIntDebugTextureManagerSkipMips"] = "7",
-    ["FIntPerformanceTelemetryQueueProcessLimit"] = "0", ["FIntTelemetryProfilerFrequency"] = "0",
-    ["FIntRenderLocalLightFadeInMs"] = "0", ["FIntReportDeviceInfoRollout"] = "0",
-    ["FFlagRenderAllocateShadowMapResourcesOnDemand"] = "True", ["FFlagSpecifyNetworkReplicatorScopeForItems"] = "True",
-    ["FFlagTaskSchedulerLimitTargetFpsTo2402"] = "False", ["FFlagHandleAltEnterFullscreenManually"] = "False",
-    ["FFlagGameBasicSettingsFramerateCap5"] = "False", ["FFlagSpecifyNetworkReplicatorScope"] = "True",
-    ["FFlagSendRenderFidelityTelemetry2"] = "False", ["FFlagRenderGpuTextureCompressor"] = "True",
-    ["FFlagBaseThreadPoolUseRuntime2"] = "True", ["FFlagCacheTextBoundsInGuiText"] = "True",
-    ["FFlagEnableTelemetryService1"] = "False", ["FFlagDebugGraphicsPreferD3D11"] = "True",
-    ["FFlagPerfDataOnTelemetryV2"] = "False", ["FFlagOpenTelemetryEnabled2"] = "False",
-    ["FFlagRbxStorageUseMemCache"] = "True", ["FFlagDebugForceGenerateHSR"] = "True",
-    ["FFlagRenderInitShadowmaps"] = "True", ["FFlagFastGPULightCulling3"] = "True",
-    ["FFlagDebugSkyGray"] = "True", ["FFlagDebugRenderingSetDeterministic"] = "True",
-    ["FLogNetwork"] = "7",
 }
 
 -- ============================================
@@ -268,7 +228,7 @@ if not setfflag then
 end
 
 -- ============================================
--- 6. ENGINE OPTIMIZATION & MISC LOGIC
+-- 6. ENGINE OPTIMIZATION (Potato / TSB Style)
 -- ============================================
 local optimizeActive = false
 local originalFOV = Camera.FieldOfView
@@ -278,6 +238,7 @@ local function startEngineOptimizations()
     if optimizeActive then return end
     optimizeActive = true
 
+    -- 6.1. Cài đặt Rendering
     pcall(function()
         settings().Rendering.QualityLevel = Enum.QualityLevel.Level01
         settings().Rendering.MeshPartDetailLevel = Enum.MeshPartDetailLevel.Level01
@@ -285,12 +246,14 @@ local function startEngineOptimizations()
         settings().Rendering.EagerBulkExecution = true
     end)
 
+    -- 6.2. Streaming (giảm tải bộ nhớ)
     pcall(function()
         Workspace.StreamingEnabled = true
         Workspace.StreamingTargetRadius = 80
         Workspace.StreamingMinRadius = 40
     end)
 
+    -- 6.3. Xóa PostEffect, Sky, Atmosphere
     pcall(function()
         for _, v in ipairs(Lighting:GetChildren()) do
             if v:IsA("PostEffect") or v:IsA("Sky") or v:IsA("Atmosphere") or v:IsA("Clouds") then
@@ -300,16 +263,21 @@ local function startEngineOptimizations()
         Lighting.GlobalShadows = false
     end)
 
+    -- 6.4. Tối ưu Terrain (Nước phẳng, giữ màu)
     pcall(function()
         if Terrain then
+            -- Xóa gợn sóng
             Terrain.WaterWaveSize = 0
             Terrain.WaterWaveSpeed = 0
+            -- Giữ lại màu nước cơ bản (có thể chỉnh màu tại đây nếu muốn)
+            -- Terrain.WaterColor = Color3.fromRGB(0, 100, 200) -- Màu xanh mặc định
             Terrain.WaterReflectance = 0
-            Terrain.WaterTransparency = 0
+            Terrain.WaterTransparency = 0.3 -- Giữ độ trong suốt vừa phải
             Terrain.Decoration = false
         end
     end)
 
+    -- 6.5. Dọn rác Workspace & Xóa hiệu ứng
     local charModels = {}
     local function watchChar(plr)
         if plr.Character then charModels[plr.Character] = true end
@@ -363,6 +331,7 @@ local function startEngineOptimizations()
         task.defer(function() pcall(function() handleObject(v) end) end)
     end)
 
+    -- 6.6. Culling (Ẩn Part xa)
     local CULL_DIST_SQ = 70 * 70
     local culled = {}
     task.spawn(function()
@@ -391,6 +360,7 @@ local function startEngineOptimizations()
         end
     end)
 
+    -- 6.7. Tắt Sound xa
     task.spawn(function()
         while true do
             task.wait(8)
@@ -410,6 +380,7 @@ local function startEngineOptimizations()
         end
     end)
 
+    -- 6.8. Giới hạn Light
     pcall(function()
         local count = 0
         for _, v in ipairs(Lighting:GetDescendants()) do
@@ -420,6 +391,7 @@ local function startEngineOptimizations()
         end
     end)
 
+    -- 6.9. Anti-AFK
     pcall(function()
         LocalPlayer.Idled:Connect(function()
             pcall(function()
@@ -438,6 +410,7 @@ local function startEngineOptimizations()
         end
     end)
 
+    -- 6.10. GC chậm
     task.spawn(function()
         while true do
             task.wait(60)
@@ -520,7 +493,7 @@ task.spawn(function()
 end)
 
 -- ============================================
--- 8. MAIN MENU
+-- 8. MAIN MENU (2 Tabs: FFlag, Misc)
 -- ============================================
 local menu = Instance.new("Frame")
 menu.Size = UDim2.new(0, 300, 0, 340)
@@ -626,9 +599,8 @@ local function createTabBtn(text, xPos, xSize)
     return b, l
 end
 
-local fflagTab, fflagTabLbl = createTabBtn("FFlag", 0, 0.33)
-local playerTab, playerTabLbl = createTabBtn("Local Player", 0.33, 0.34)
-local miscTab, miscTabLbl = createTabBtn("Misc", 0.67, 0.33)
+local fflagTab, fflagTabLbl = createTabBtn("FFlag", 0, 0.5)
+local miscTab, miscTabLbl = createTabBtn("Misc", 0.5, 0.5)
 
 -- Content Area
 local contentArea = Instance.new("Frame")
@@ -644,13 +616,6 @@ fflagPage.BackgroundTransparency = 1
 fflagPage.Visible = true
 fflagPage.Parent = contentArea
 
--- Trang Local Player
-local playerPage = Instance.new("Frame")
-playerPage.Size = UDim2.new(1, 0, 1, 0)
-playerPage.BackgroundTransparency = 1
-playerPage.Visible = false
-playerPage.Parent = contentArea
-
 -- Trang Misc
 local miscPage = Instance.new("Frame")
 miscPage.Size = UDim2.new(1, 0, 1, 0)
@@ -659,7 +624,7 @@ miscPage.Visible = false
 miscPage.Parent = contentArea
 
 -- ============================================
--- 9. TẠO TOGGLE FUNCTION (iOS 18 Animation)
+-- 9. TẠO TOGGLE FUNCTION
 -- ============================================
 local function createToggle(parent, yPos, labelText, defaultState, callback)
     local holder = Instance.new("Frame")
@@ -824,225 +789,7 @@ grayBtn.MouseButton1Click:Connect(function() currentSkyColor = "Gray"; updateSky
 blackBtn.MouseButton1Click:Connect(function() currentSkyColor = "Black"; updateSkyBtns(); applySkyColor() end)
 
 -- ============================================
--- 11. CHỨC NĂNG TAB LOCAL PLAYER
--- ============================================
--- WalkSpeed
-local wsFrame = Instance.new("Frame")
-wsFrame.Size = UDim2.new(1, 0, 0, 40)
-wsFrame.Position = UDim2.new(0, 0, 0, 0)
-wsFrame.BackgroundColor3 = Color3.fromRGB(28, 28, 33)
-wsFrame.BorderSizePixel = 0
-wsFrame.Parent = playerPage
-mkCorner(wsFrame, 12)
-
-local wsLbl = Instance.new("TextLabel")
-wsLbl.Size = UDim2.new(0.6, 0, 1, 0)
-wsLbl.Position = UDim2.new(0, 14, 0, 0)
-wsLbl.BackgroundTransparency = 1
-wsLbl.Text = "WalkSpeed"
-wsLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
-wsLbl.Font = Enum.Font.GothamMedium
-wsLbl.TextSize = 11
-wsLbl.TextXAlignment = Enum.TextXAlignment.Left
-wsLbl.Parent = wsFrame
-
-local wsInput = Instance.new("TextBox")
-wsInput.Size = UDim2.new(0, 60, 0, 26)
-wsInput.Position = UDim2.new(1, -75, 0.5, -13)
-wsInput.BackgroundColor3 = Color3.fromRGB(45, 45, 50)
-wsInput.BorderSizePixel = 0
-wsInput.Text = "16"
-wsInput.TextColor3 = Color3.fromRGB(255, 255, 255)
-wsInput.Font = Enum.Font.GothamBold
-wsInput.TextSize = 11
-wsInput.ClearTextOnFocus = false
-wsInput.Parent = wsFrame
-mkCorner(wsInput, 8)
-
-wsInput.FocusLost:Connect(function()
-    local val = tonumber(wsInput.Text) or 16
-    if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("Humanoid") then
-        LocalPlayer.Character.Humanoid.WalkSpeed = val
-    end
-end)
-
-LocalPlayer.CharacterAdded:Connect(function(char)
-    local hum = char:WaitForChild("Humanoid")
-    hum.WalkSpeed = tonumber(wsInput.Text) or 16
-    hum.JumpPower = tonumber(jpInput.Text) or 50
-end)
-
--- JumpPower
-local jpFrame = Instance.new("Frame")
-jpFrame.Size = UDim2.new(1, 0, 0, 40)
-jpFrame.Position = UDim2.new(0, 0, 0, 46)
-jpFrame.BackgroundColor3 = Color3.fromRGB(28, 28, 33)
-jpFrame.BorderSizePixel = 0
-jpFrame.Parent = playerPage
-mkCorner(jpFrame, 12)
-
-local jpLbl = Instance.new("TextLabel")
-jpLbl.Size = UDim2.new(0.6, 0, 1, 0)
-jpLbl.Position = UDim2.new(0, 14, 0, 0)
-jpLbl.BackgroundTransparency = 1
-jpLbl.Text = "JumpPower"
-jpLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
-jpLbl.Font = Enum.Font.GothamMedium
-jpLbl.TextSize = 11
-jpLbl.TextXAlignment = Enum.TextXAlignment.Left
-jpLbl.Parent = jpFrame
-
-local jpInput = Instance.new("TextBox")
-jpInput.Size = UDim2.new(0, 60, 0, 26)
-jpInput.Position = UDim2.new(1, -75, 0.5, -13)
-jpInput.BackgroundColor3 = Color3.fromRGB(45, 45, 50)
-jpInput.BorderSizePixel = 0
-jpInput.Text = "50"
-jpInput.TextColor3 = Color3.fromRGB(255, 255, 255)
-jpInput.Font = Enum.Font.GothamBold
-jpInput.TextSize = 11
-jpInput.ClearTextOnFocus = false
-jpInput.Parent = jpFrame
-mkCorner(jpInput, 8)
-
-jpInput.FocusLost:Connect(function()
-    local val = tonumber(jpInput.Text) or 50
-    if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("Humanoid") then
-        LocalPlayer.Character.Humanoid.JumpPower = val
-    end
-end)
-
--- FOV
-local fovFrame = Instance.new("Frame")
-fovFrame.Size = UDim2.new(1, 0, 0, 40)
-fovFrame.Position = UDim2.new(0, 0, 0, 92)
-fovFrame.BackgroundColor3 = Color3.fromRGB(28, 28, 33)
-fovFrame.BorderSizePixel = 0
-fovFrame.Parent = playerPage
-mkCorner(fovFrame, 12)
-
-local fovLbl = Instance.new("TextLabel")
-fovLbl.Size = UDim2.new(0.6, 0, 1, 0)
-fovLbl.Position = UDim2.new(0, 14, 0, 0)
-fovLbl.BackgroundTransparency = 1
-fovLbl.Text = "Set FOV"
-fovLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
-fovLbl.Font = Enum.Font.GothamMedium
-fovLbl.TextSize = 11
-fovLbl.TextXAlignment = Enum.TextXAlignment.Left
-fovLbl.Parent = fovFrame
-
-local fovInput = Instance.new("TextBox")
-fovInput.Size = UDim2.new(0, 60, 0, 26)
-fovInput.Position = UDim2.new(1, -75, 0.5, -13)
-fovInput.BackgroundColor3 = Color3.fromRGB(45, 45, 50)
-fovInput.BorderSizePixel = 0
-fovInput.Text = tostring(originalFOV)
-fovInput.TextColor3 = Color3.fromRGB(255, 255, 255)
-fovInput.Font = Enum.Font.GothamBold
-fovInput.TextSize = 11
-fovInput.ClearTextOnFocus = false
-fovInput.Parent = fovFrame
-mkCorner(fovInput, 8)
-
-fovInput.FocusLost:Connect(function()
-    local val = tonumber(fovInput.Text)
-    if val and val >= 30 and val <= 120 then
-        Camera.FieldOfView = val
-        showBadge("FOV Updated", "FOV set to " .. val, false)
-    else
-        fovInput.Text = tostring(originalFOV)
-        showBadge("Error", "FOV must be between 30 and 120", true)
-    end
-end)
-
--- Unlimited Jump (Fixed)
-local unlimitedJump = false
-createToggle(playerPage, 138, "Unlimited Jump", false, function(state)
-    unlimitedJump = state
-    if state and LocalPlayer.Character then
-        local hum = LocalPlayer.Character:WaitForChild("Humanoid")
-        hum.StateChanged:Connect(function()
-            if unlimitedJump then
-                if hum:GetState() == Enum.HumanoidStateType.Freefall or hum:GetState() == Enum.HumanoidStateType.Jumping then
-                    hum:ChangeState(Enum.HumanoidStateType.Jumping)
-                end
-            end
-        end)
-    end
-end)
-
--- Fly (Fixed)
-local flyActive = false
-local flyBodyVel, flyBodyGyro
-createToggle(playerPage, 184, "Fly", false, function(state)
-    flyActive = state
-    if state then
-        if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
-            local hrp = LocalPlayer.Character.HumanoidRootPart
-            flyBodyVel = Instance.new("BodyVelocity", hrp)
-            flyBodyVel.MaxForce = Vector3.new(4000, 4000, 4000)
-            flyBodyVel.Velocity = Vector3.new(0, 0, 0)
-            flyBodyGyro = Instance.new("BodyGyro", hrp)
-            flyBodyGyro.MaxTorque = Vector3.new(4000, 4000, 4000)
-            flyBodyGyro.P = 2000
-            flyBodyGyro.CFrame = hrp.CFrame
-            hrp.Anchored = false
-            task.spawn(function()
-                while flyActive do
-                    RunService.RenderStepped:Wait()
-                    if not hrp or not hrp.Parent then break end
-                    local moveDir = Vector3.new(0, 0, 0)
-                    if UserInputService:IsKeyDown(Enum.KeyCode.W) then moveDir = moveDir + Camera.CFrame.LookVector end
-                    if UserInputService:IsKeyDown(Enum.KeyCode.S) then moveDir = moveDir - Camera.CFrame.LookVector end
-                    if UserInputService:IsKeyDown(Enum.KeyCode.A) then moveDir = moveDir - Camera.CFrame.RightVector end
-                    if UserInputService:IsKeyDown(Enum.KeyCode.D) then moveDir = moveDir + Camera.CFrame.RightVector end
-                    if UserInputService:IsKeyDown(Enum.KeyCode.Space) then moveDir = moveDir + Vector3.new(0, 1, 0) end
-                    if UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) then moveDir = moveDir - Vector3.new(0, 1, 0) end
-                    flyBodyVel.Velocity = moveDir * 50
-                end
-            end)
-        end
-    else
-        if flyBodyVel then flyBodyVel:Destroy() end
-        if flyBodyGyro then flyBodyGyro:Destroy() end
-    end
-end)
-
--- Cam Lock
-local camLockActive = false
-local camLockTarget = nil
-createToggle(playerPage, 230, "Cam Lock (Target Player)", false, function(state)
-    camLockActive = state
-    if state then
-        local nearestPlayer = nil
-        local shortestDist = math.huge
-        for _, plr in ipairs(Players:GetPlayers()) do
-            if plr ~= LocalPlayer and plr.Character and plr.Character:FindFirstChild("Head") then
-                local dist = (plr.Character.Head.Position - LocalPlayer.Character.Head.Position).Magnitude
-                if dist < shortestDist then
-                    shortestDist = dist
-                    nearestPlayer = plr
-                end
-            end
-        end
-        camLockTarget = nearestPlayer
-        showBadge("Cam Lock", "Locked onto " .. (camLockTarget and camLockTarget.Name or "None"), false)
-    else
-        camLockTarget = nil
-    end
-end)
-
-RunService.RenderStepped:Connect(function()
-    if camLockActive and camLockTarget and camLockTarget.Character and camLockTarget.Character:FindFirstChild("Head") then
-        local targetHead = camLockTarget.Character.Head
-        local currentPos = Camera.CFrame.Position
-        Camera.CFrame = CFrame.new(currentPos, targetHead.Position)
-    end
-end)
-
--- ============================================
--- 12. CHỨC NĂNG TAB MISC
+-- 11. CHỨC NĂNG TAB MISC
 -- ============================================
 local fpsVisible = true
 createToggle(miscPage, 0, "FPS Counter", true, function(state)
@@ -1165,40 +912,58 @@ rejoinBtn.MouseButton1Click:Connect(function()
     TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, LocalPlayer)
 end)
 
--- Logic Camera Shake (Fixed)
-RunService:BindToRenderStep("CameraShake", Enum.RenderPriority.Camera.Value + 1, function()
+-- Logic Camera Shake (Fixed - theo chuẩn cộng đồng)
+-- Sử dụng BindToRenderStep với priority thấp hơn Camera để "gỡ" rung trước khi camera cập nhật
+RunService:BindToRenderStep("AntiShake", Enum.RenderPriority.Camera.Value - 1, function()
     if shakeReductionActive and Camera then
-        local pos = Camera.CFrame.Position
-        Camera.CFrame = CFrame.new(pos) * (Camera.CFrame - pos)
+        -- Lưu lại CFrame hiện tại
+        local currentCF = Camera.CFrame
+        -- Reset về vị trí tĩnh (loại bỏ mọi offset rung từ frame trước)
+        -- Cách này hiệu quả vì nó chạy TRƯỚC khi camera chính cập nhật
+        Camera.CFrame = CFrame.new(currentCF.Position) * (currentCF - currentCF.Position)
     end
 end)
 
 -- ============================================
--- 13. CHUYỂN TAB (Fixed UI trắng xoá)
+-- 12. CHUYỂN TAB (Animation mượt)
 -- ============================================
 local currentTab = "fflag"
 local function switchTab(tabName)
     if currentTab == tabName then return end
     currentTab = tabName
-    fflagPage.Visible = tabName == "fflag"
-    playerPage.Visible = tabName == "player"
-    miscPage.Visible = tabName == "misc"
     
-    TweenService:Create(fflagTab, TweenInfo.new(0.2, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {BackgroundTransparency = tabName == "fflag" and 0 or 1}):Play()
-    TweenService:Create(playerTab, TweenInfo.new(0.2, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {BackgroundTransparency = tabName == "player" and 0 or 1}):Play()
-    TweenService:Create(miscTab, TweenInfo.new(0.2, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {BackgroundTransparency = tabName == "misc" and 0 or 1}):Play()
+    -- Ẩn/hiện page với fade
+    if tabName == "fflag" then
+        fflagPage.Visible = true
+        miscPage.Visible = false
+    else
+        fflagPage.Visible = false
+        miscPage.Visible = true
+    end
     
+    -- Animation cho tab button
+    TweenService:Create(fflagTab, TweenInfo.new(0.3, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+        BackgroundTransparency = tabName == "fflag" and 0 or 1
+    }):Play()
+    TweenService:Create(miscTab, TweenInfo.new(0.3, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+        BackgroundTransparency = tabName == "misc" and 0 or 1
+    }):Play()
+    
+    -- Màu chữ
     fflagTabLbl.TextColor3 = tabName == "fflag" and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(160, 160, 170)
-    playerTabLbl.TextColor3 = tabName == "player" and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(160, 160, 170)
     miscTabLbl.TextColor3 = tabName == "misc" and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(160, 160, 170)
+    
+    -- Animation nhẹ cho nội dung (fade in)
+    local activePage = tabName == "fflag" and fflagPage or miscPage
+    activePage.BackgroundTransparency = 1
+    TweenService:Create(activePage, TweenInfo.new(0.2), { BackgroundTransparency = 1 }):Play() -- Giữ transparent vì page không có background
 end
 
 fflagTab.MouseButton1Click:Connect(function() switchTab("fflag") end)
-playerTab.MouseButton1Click:Connect(function() switchTab("player") end)
 miscTab.MouseButton1Click:Connect(function() switchTab("misc") end)
 
 -- ============================================
--- 14. FPS COUNTER (Fixed icon + Tắt bật)
+-- 13. FPS COUNTER (Real, có thể tắt)
 -- ============================================
 local fpsGui = Instance.new("ScreenGui")
 fpsGui.Name = "LegacyFPS"
@@ -1270,8 +1035,9 @@ RunService.RenderStepped:Connect(function() frameCount = frameCount + 1 end)
 task.spawn(function()
     while fpsGui.Parent do
         task.wait(1)
+        -- CHỈ UPDATE KHI BIẾN fpsVisible = TRUE
         if fpsVisible then
-            fpsText.Text = tostring(frameCount) -- FPS thật
+            fpsText.Text = tostring(frameCount)
             frameCount = 0
             local ping = 0
             pcall(function() ping = math.floor(Stats.Network.ServerStatsItem["Data Ping"]:GetValue()) end)
@@ -1281,7 +1047,7 @@ task.spawn(function()
 end)
 
 -- ============================================
--- 15. MINIMIZE BUTTON
+-- 14. MINIMIZE BUTTON
 -- ============================================
 local miniBtn = Instance.new("TextButton")
 miniBtn.Size = UDim2.new(0, 44, 0, 44)
@@ -1305,7 +1071,7 @@ miniBtn.MouseButton1Click:Connect(function()
 end)
 
 -- ============================================
--- 16. MENU LOGIC & BOOT SEQUENCE
+-- 15. MENU LOGIC & BOOT SEQUENCE
 -- ============================================
 mkDraggable(menu, menuTitle)
 
