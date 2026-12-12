@@ -57,6 +57,7 @@ destroyOldUI()
 -- ============================================
 local IS_FPS_ENABLED = true
 local IS_HEADLESS = false
+local IS_ANTI_AFK = true
 local ORIGINAL_FOV = Camera.FieldOfView
 local FLAGS_APPLIED = false
 local FPS_GUI = nil
@@ -316,7 +317,7 @@ if not setfflag then
 end
 
 -- ============================================
--- 7. ENGINE OPTIMIZATION (MAXIMUM LAG REDUCTION)
+-- 7. ENGINE OPTIMIZATION (TỐI ƯU LAG TỐI ĐA)
 -- ============================================
 local optimizeActive = false
 
@@ -324,7 +325,7 @@ local function startEngineOptimizations()
     if optimizeActive then return end
     optimizeActive = true
 
-    -- Chuyển Lighting sang Voxel (Giảm lag cực mạnh)
+    -- Chuyển Lighting sang Voxel (giảm lag cực mạnh)
     pcall(function()
         Lighting.Technology = Enum.Technology.Voxel
         Lighting.GlobalShadows = false
@@ -472,6 +473,7 @@ local function startEngineOptimizations()
         end
     end)
 
+    -- Anti-AFK an toàn (chỉ dùng VirtualUser, không gửi input bất thường)
     pcall(function()
         LocalPlayer.Idled:Connect(function()
             pcall(function()
@@ -592,7 +594,6 @@ task.spawn(function()
     end
 end)
 
--- Kéo thả bằng toàn bộ nền UI (trừ các nút bên trên)
 local menuDragArea = Instance.new("TextButton")
 menuDragArea.Size = UDim2.new(1, 0, 1, 0)
 menuDragArea.BackgroundTransparency = 1
@@ -601,7 +602,6 @@ menuDragArea.ZIndex = 1
 menuDragArea.Parent = menu
 mkDraggable(menu, menuDragArea)
 
--- Title Bar (Đè lên drag area)
 local titleBar = Instance.new("Frame")
 titleBar.Size = UDim2.new(1, 0, 0, 40)
 titleBar.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
@@ -671,7 +671,6 @@ closeBtn.ZIndex = 100
 closeBtn.Parent = titleBar
 mkCorner(closeBtn, 14)
 
--- Đường kẻ trắng phân cách
 local separator = Instance.new("Frame")
 separator.Size = UDim2.new(1, -32, 0, 1)
 separator.Position = UDim2.new(0, 16, 0, 40)
@@ -681,7 +680,6 @@ separator.BorderSizePixel = 0
 separator.ZIndex = 10
 separator.Parent = menu
 
--- Tab Bar
 local tabBar = Instance.new("Frame")
 tabBar.Size = UDim2.new(1, -32, 0, 36)
 tabBar.Position = UDim2.new(0, 16, 0, 50)
@@ -720,7 +718,6 @@ local fflagTab, fflagTabLbl = createTabBtn("FFlag", 0, 0.33)
 local miscTab, miscTabLbl = createTabBtn("Misc", 0.33, 0.34)
 local extraTab, extraTabLbl = createTabBtn("Extra", 0.67, 0.33)
 
--- Content Area
 local contentArea = Instance.new("Frame")
 contentArea.Size = UDim2.new(1, -32, 1, -130)
 contentArea.Position = UDim2.new(0, 16, 0, 90)
@@ -728,7 +725,6 @@ contentArea.BackgroundTransparency = 1
 contentArea.ZIndex = 10
 contentArea.Parent = menu
 
--- Trang FFlag
 local fflagPage = Instance.new("Frame")
 fflagPage.Size = UDim2.new(1, 0, 1, 0)
 fflagPage.BackgroundTransparency = 1
@@ -736,7 +732,6 @@ fflagPage.Visible = true
 fflagPage.ZIndex = 11
 fflagPage.Parent = contentArea
 
--- Trang Misc
 local miscPage = Instance.new("ScrollingFrame")
 miscPage.Size = UDim2.new(1, 0, 1, 0)
 miscPage.BackgroundTransparency = 1
@@ -748,7 +743,6 @@ miscPage.Visible = false
 miscPage.ZIndex = 11
 miscPage.Parent = contentArea
 
--- Trang Extra
 local extraPage = Instance.new("Frame")
 extraPage.Size = UDim2.new(1, 0, 1, 0)
 extraPage.BackgroundTransparency = 1
@@ -756,7 +750,6 @@ extraPage.Visible = false
 extraPage.ZIndex = 11
 extraPage.Parent = contentArea
 
--- Credit dưới cùng
 local creditLabel = Instance.new("TextLabel")
 creditLabel.Size = UDim2.new(1, -32, 0, 20)
 creditLabel.Position = UDim2.new(0, 16, 1, -28)
@@ -769,7 +762,7 @@ creditLabel.ZIndex = 10
 creditLabel.Parent = menu
 
 -- ============================================
--- 10. TOGGLE FUNCTION (Có Animation co giãn)
+-- 10. TOGGLE FUNCTION
 -- ============================================
 local function createToggle(parent, yPos, labelText, defaultState, callback)
     local holder = Instance.new("Frame")
@@ -824,7 +817,6 @@ local function createToggle(parent, yPos, labelText, defaultState, callback)
     btn.MouseButton1Click:Connect(function()
         state = not state
         
-        -- Animation khi bấm
         local scale = Instance.new("UIScale", knob)
         scale.Scale = 1
         TweenService:Create(scale, TweenInfo.new(0.1), { Scale = 1.2 }):Play()
@@ -884,9 +876,18 @@ createToggle(miscPage, 0, "FPS Counter", true, function(state)
     end
 end)
 
+createToggle(miscPage, 46, "Anti AFK", true, function(state)
+    IS_ANTI_AFK = state
+    if state then
+        showNotif("Anti AFK", "Enabled. Will prevent idle kick.", false)
+    else
+        showNotif("Anti AFK", "Disabled.", false)
+    end
+end)
+
 local fovFrame = Instance.new("Frame")
 fovFrame.Size = UDim2.new(1, -4, 0, 40)
-fovFrame.Position = UDim2.new(0, 0, 0, 46)
+fovFrame.Position = UDim2.new(0, 0, 0, 92)
 fovFrame.BackgroundColor3 = Color3.fromRGB(30, 30, 35)
 fovFrame.BorderSizePixel = 0
 fovFrame.ZIndex = 12
@@ -933,7 +934,7 @@ end)
 
 local iyBtn = Instance.new("TextButton")
 iyBtn.Size = UDim2.new(1, -4, 0, 40)
-iyBtn.Position = UDim2.new(0, 0, 0, 92)
+iyBtn.Position = UDim2.new(0, 0, 0, 138)
 iyBtn.BackgroundColor3 = Color3.fromRGB(30, 30, 35)
 iyBtn.BorderSizePixel = 0
 iyBtn.Text = ""
@@ -980,7 +981,7 @@ end)
 
 local tiktokRow = Instance.new("Frame")
 tiktokRow.Size = UDim2.new(1, -4, 0, 40)
-tiktokRow.Position = UDim2.new(0, 0, 0, 138)
+tiktokRow.Position = UDim2.new(0, 0, 0, 184)
 tiktokRow.BackgroundColor3 = Color3.fromRGB(30, 30, 35)
 tiktokRow.BorderSizePixel = 0
 tiktokRow.ZIndex = 12
@@ -1025,7 +1026,7 @@ end)
 
 local rejoinBtn = Instance.new("TextButton")
 rejoinBtn.Size = UDim2.new(1, -4, 0, 40)
-rejoinBtn.Position = UDim2.new(0, 0, 0, 184)
+rejoinBtn.Position = UDim2.new(0, 0, 0, 230)
 rejoinBtn.BackgroundColor3 = Color3.fromRGB(30, 30, 35)
 rejoinBtn.BorderSizePixel = 0
 rejoinBtn.Text = "Rejoin Server"
@@ -1044,7 +1045,7 @@ rejoinBtn.MouseButton1Click:Connect(function()
     end)
 end)
 
-createToggle(miscPage, 230, "Auto Run on Rejoin", false, function(state)
+createToggle(miscPage, 276, "Auto Run on Rejoin", false, function(state)
     AUTO_RUN_ENABLED = state
     if state then
         pcall(function()
@@ -1093,14 +1094,13 @@ createToggle(extraPage, 0, "Headless", false, function(state)
 end)
 
 -- ============================================
--- 14. CHUYỂN TAB (Có Animation)
+-- 14. CHUYỂN TAB
 -- ============================================
 local currentTab = "fflag"
 local function switchTab(tabName)
     if currentTab == tabName then return end
     currentTab = tabName
     
-    -- Ẩn/hiện page với animation
     local pages = { fflag = fflagPage, misc = miscPage, extra = extraPage }
     for name, page in pairs(pages) do
         if name == tabName then
@@ -1131,7 +1131,7 @@ miscTab.MouseButton1Click:Connect(function() switchTab("misc") end)
 extraTab.MouseButton1Click:Connect(function() switchTab("extra") end)
 
 -- ============================================
--- 15. FPS COUNTER (Default & Dynamic Island)
+-- 15. FPS COUNTER
 -- ============================================
 local fpsGui = Instance.new("ScreenGui")
 fpsGui.Name = "LegacyFPS"
@@ -1142,14 +1142,14 @@ fpsGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 fpsGui.Parent = uiParent
 FPS_GUI = fpsGui
 
+-- Lệch về bên phải để dễ thấy có thể di chuyển
 local fpsContainer = Instance.new("Frame")
 fpsContainer.Size = UDim2.new(0, 140, 0, 34)
-fpsContainer.Position = UDim2.new(0.5, -70, 0, 15)
+fpsContainer.Position = UDim2.new(1, -160, 0, 15)
 fpsContainer.BackgroundTransparency = 1
 fpsContainer.Parent = fpsGui
 mkDraggable(fpsContainer, fpsContainer)
 
--- Default Mode
 local defaultFrame = Instance.new("Frame")
 defaultFrame.Size = UDim2.new(1, 0, 1, 0)
 defaultFrame.BackgroundColor3 = Color3.fromRGB(22, 22, 26)
@@ -1207,7 +1207,6 @@ pingText.TextXAlignment = Enum.TextXAlignment.Left
 pingText.Active = false
 pingText.Parent = defaultFrame
 
--- Dynamic Island Mode
 local islandFrame = Instance.new("Frame")
 islandFrame.Size = UDim2.new(1, 0, 1, 0)
 islandFrame.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
@@ -1237,7 +1236,6 @@ islandText.TextXAlignment = Enum.TextXAlignment.Center
 islandText.Active = false
 islandText.Parent = islandFrame
 
--- Nút chuyển đổi (Vẽ bằng Frame, tránh lỗi font)
 local toggleModeBtn = Instance.new("TextButton")
 toggleModeBtn.Size = UDim2.new(0, 22, 0, 22)
 toggleModeBtn.Position = UDim2.new(1, -24, 0.5, -11)
@@ -1249,43 +1247,18 @@ toggleModeBtn.ZIndex = 10
 toggleModeBtn.Parent = fpsContainer
 mkCorner(toggleModeBtn, 6)
 
--- Mũi tên lên (Tam giác)
-local arrowUp1 = Instance.new("Frame")
-arrowUp1.Size = UDim2.new(0, 4, 0, 4)
-arrowUp1.Position = UDim2.new(0.5, -4, 0.5, -5)
-arrowUp1.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-arrowUp1.BorderSizePixel = 0
-arrowUp1.Rotation = 45
-arrowUp1.ZIndex = 11
-arrowUp1.Parent = toggleModeBtn
-
-local arrowUp2 = Instance.new("Frame")
-arrowUp2.Size = UDim2.new(0, 4, 0, 4)
-arrowUp2.Position = UDim2.new(0.5, 0, 0.5, -5)
-arrowUp2.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-arrowUp2.BorderSizePixel = 0
-arrowUp2.Rotation = 45
-arrowUp2.ZIndex = 11
-arrowUp2.Parent = toggleModeBtn
-
--- Mũi tên xuống (Tam giác)
-local arrowDown1 = Instance.new("Frame")
-arrowDown1.Size = UDim2.new(0, 4, 0, 4)
-arrowDown1.Position = UDim2.new(0.5, -4, 0.5, 1)
-arrowDown1.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-arrowDown1.BorderSizePixel = 0
-arrowDown1.Rotation = 45
-arrowDown1.ZIndex = 11
-arrowDown1.Parent = toggleModeBtn
-
-local arrowDown2 = Instance.new("Frame")
-arrowDown2.Size = UDim2.new(0, 4, 0, 4)
-arrowDown2.Position = UDim2.new(0.5, 0, 0.5, 1)
-arrowDown2.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-arrowDown2.BorderSizePixel = 0
-arrowDown2.Rotation = 45
-arrowDown2.ZIndex = 11
-arrowDown2.Parent = toggleModeBtn
+-- Chữ "SWITCH" nhỏ thay cho biểu tượng
+local switchLabel = Instance.new("TextLabel")
+switchLabel.Size = UDim2.new(1, 0, 1, 0)
+switchLabel.BackgroundTransparency = 1
+switchLabel.Text = "SWITCH"
+switchLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+switchLabel.Font = Enum.Font.GothamBold
+switchLabel.TextSize = 6
+switchLabel.TextXAlignment = Enum.TextXAlignment.Center
+switchLabel.TextYAlignment = Enum.TextYAlignment.Center
+switchLabel.ZIndex = 11
+switchLabel.Parent = toggleModeBtn
 
 toggleModeBtn.MouseButton1Click:Connect(function()
     if FPS_MODE == "Default" then
@@ -1294,7 +1267,7 @@ toggleModeBtn.MouseButton1Click:Connect(function()
         islandFrame.Visible = true
         TweenService:Create(fpsContainer, TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
             Size = UDim2.new(0, 120, 0, 30),
-            Position = UDim2.new(0.5, -60, 0, 15)
+            Position = UDim2.new(1, -140, 0, 15)
         }):Play()
     else
         FPS_MODE = "Default"
@@ -1302,7 +1275,7 @@ toggleModeBtn.MouseButton1Click:Connect(function()
         defaultFrame.Visible = true
         TweenService:Create(fpsContainer, TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
             Size = UDim2.new(0, 140, 0, 34),
-            Position = UDim2.new(0.5, -70, 0, 15)
+            Position = UDim2.new(1, -160, 0, 15)
         }):Play()
     end
 end)
