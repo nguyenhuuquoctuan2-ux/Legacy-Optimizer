@@ -1,23 +1,27 @@
 -- ============================================
 -- LEGACY OPTIMIZER v1.0
 -- by @realz29001 on tiktok
+-- Engine-Level Optimization + FFlag Injection
 -- ============================================
 
-local Players           = game:GetService("Players")
-local RunService        = game:GetService("RunService")
-local UserInputService  = game:GetService("UserInputService")
-local TweenService      = game:GetService("TweenService")
-local HttpService       = game:GetService("HttpService")
-local CoreGui           = game:GetService("CoreGui")
-local Stats             = game:GetService("Stats")
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local Stats = game:GetService("Stats")
+local Lighting = game:GetService("Lighting")
+local Workspace = game:GetService("Workspace")
+local Terrain = Workspace:FindFirstChildOfClass("Terrain")
+local Camera = Workspace.CurrentCamera
+local VirtualUser = game:GetService("VirtualUser")
+local CoreGui = game:GetService("CoreGui")
 
 local LocalPlayer = Players.LocalPlayer
-local PlayerGui   = LocalPlayer:WaitForChild("PlayerGui")
+local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
 
 local uiParent = PlayerGui
 pcall(function()
-    if gethui then uiParent = gethui()
-    elseif cloneref then uiParent = cloneref(CoreGui) end
+    if gethui then uiParent = gethui() end
 end)
 
 local hasSetFFlag = pcall(function() return setfflag ~= nil end) and setfflag ~= nil
@@ -25,14 +29,38 @@ local viewport = workspace.CurrentCamera.ViewportSize
 local SCALE = math.clamp(viewport.Y / 900, 0.7, 1.1)
 
 -- ============================================
--- FFLAGS DATABASE
+-- 1. DỌN DẸP UI CŨ (Tránh chồng chéo)
 -- ============================================
--- Các flag trong allowlist có hiệu lực thật. Các flag FPS ngoài allowlist
--- sẽ bị Roblox ignore nhưng vẫn set để tương thích executor cũ.
+local function destroyOldUI()
+    for _, v in pairs(PlayerGui:GetChildren()) do
+        if v:IsA("ScreenGui") then
+            local n = v.Name:lower()
+            if n:find("legacy") or n:find("fixlag") or n:find("kudo") then
+                pcall(function() v:Destroy() end)
+            end
+        end
+    end
+    pcall(function()
+        for _, v in pairs(CoreGui:GetChildren()) do
+            if v:IsA("ScreenGui") then
+                local n = v.Name:lower()
+                if n:find("legacy") or n:find("fixlag") then
+                    pcall(function() v:Destroy() end)
+                end
+            end
+        end
+    end)
+end
+destroyOldUI()
+task.wait(0.1)
+destroyOldUI()
+
+-- ============================================
+-- 2. FFLAGS DATABASE (Kết hợp Overhaul + Allowlist)
+-- ============================================
 local OPTIMIZE_FLAGS = {
-    -- === ALLOWLISTED (có hiệu lực) ===
+    -- Allowlist (Có hiệu lực thật)
     ["FFlagDebugSkyGray"] = "True",
-    ["FFlagDebugGraphicsPreferD3D11"] = "True",
     ["DFFlagTextureQualityOverrideEnabled"] = "True",
     ["DFIntTextureQualityOverride"] = "1",
     ["DFIntCSGLevelOfDetailSwitchingDistance"] = "0",
@@ -48,51 +76,257 @@ local OPTIMIZE_FLAGS = {
     ["DFFlagDisableDPIScale"] = "True",
     ["FIntGrassMovementReducedMotionFactor"] = "0",
     
-    -- === FPS & Overhaul (ngoài allowlist, có thể bị ignore) ===
+    -- FPS & Engine (Có thể bị Roblox ignore)
     ["DFIntTaskSchedulerTargetFps"] = "9999",
-    ["FIntTaskSchedulerAutoThreadLimit"] = "6",
-    ["FIntTaskSchedulerAsyncTasksMinimumThreadCount"] = "2",
-    ["FIntTaskSchedulerMaxNumOfJobs"] = "86",
-    ["DFFlagPreloadAsyncSupportTexturePack"] = "True",
-    ["DFFlagVideoCaptureServiceEnabled"] = "False",
-    ["DFFlagRakNetUseSlidingWindow4"] = "True",
-    ["DFFlagOptimizePartsInPart"] = "True",
-    ["DFFlagDebugPerfMode"] = "True",
-    ["DFIntMaxReceiveToDeserializeLatencyMilliseconds"] = "15",
-    ["DFIntNetworkInDeserializeLimitGameplayMsClient"] = "6",
-    ["DFIntClientPacketHealthyAllocationPercent"] = "20",
-    ["DFIntClientPacketMaxFrameMicroseconds"] = "200",
-    ["DFIntDataSenderMaxBandwidthBps"] = "2147483647",
-    ["DFIntS2PhysicsSenderRate"] = "1000",
-    ["DFFlagPhysicsSkipNonRealTimeHumanoidForceCalc2"] = "True",
-    ["DFIntSignalRCoreTimerMs"] = "750",
-    ["DFIntAnimationLodFacsVisibilityDenominator"] = "0",
-    ["DFIntAnimationLodFacsDistanceMin"] = "0",
-    ["DFIntAnimationLodFacsDistanceMax"] = "0",
-    ["FIntRenderMaxShadowAtlasUsageBeforeDownscale"] = "80",
-    ["FIntRenderShadowMapDepthCacheMemLimit"] = "192",
-    ["FIntUITextureMaxRenderTextureSize"] = "1024",
-    ["FIntTerrainOTAMaxTextureSize"] = "1024",
-    ["FIntOcclusionWorkerThreadCount"] = "5",
-    ["FIntDefaultMeshCacheSizeMB"] = "256",
-    ["FIntRobloxGuiBlurIntensity"] = "0",
-    ["FIntTerrainArraySliceSize"] = "0",
-    ["FIntRenderShadowmapBias"] = "0",
-    ["FIntRenderLocalLightFadeInMs"] = "0",
-    ["FFlagRenderAllocateShadowMapResourcesOnDemand"] = "True",
+    ["DFIntFrameRateCap"] = "9999",
+    ["DFIntMaxFrameRate"] = "9999",
+    ["FFlagDisableVSync"] = "True",
+    ["DFIntTextureQualityOverride"] = "0",
+    ["FFlagTextureQualityOverride"] = "True",
+    ["FFlagDisableTextures"] = "True",
+    ["FFlagDisableSurfaceAppearance"] = "True",
+    ["DFFlagDisableSSAO"] = "True",
+    ["FFlagDisableSSAO"] = "True",
+    ["FFlagDisablePostFx"] = "True",
+    ["FFlagDisableBloom"] = "True",
+    ["FFlagDisableDepthOfField"] = "True",
+    ["FFlagDisableSunRays"] = "True",
+    ["FFlagDisableAntiAliasing"] = "True",
+    ["FFlagDisableMotionBlur"] = "True",
+    ["FFlagRenderShadowIntensity"] = "0",
+    ["FFlagRenderShadowIntensityOverride"] = "True",
+    ["FFlagDisableShadows"] = "True",
+    ["FFlagDisableAtmosphere"] = "True",
+    ["FFlagDisableSky"] = "True",
+    ["FFlagDisableFog"] = "True",
+    ["FFlagDisableTerrainDecoration"] = "True",
+    ["FFlagDisableLODTransitions"] = "True",
+    ["FFlagForceLOD0"] = "True",
+    ["DFIntLODBias"] = "8",
+    ["DFFlagDebugRenderForceTechnologyVoxel"] = "True",
+    ["FFlagDebugPauseVoxelizer"] = "True",
+    ["DFIntSolverSpringDamping"] = "0",
+    ["DFIntMaxSimultaneousPhysicsJobs"] = "1",
+    ["DFIntPhysicsStepPerFrame"] = "1",
+    ["DFIntMaximumCollisionIterations"] = "1",
+    ["DFIntSolverConvergenceIterations"] = "1",
+    ["DFIntFrameBufferPoolSize"] = "1",
+    ["DFIntDebugEngineOptimizationLevel"] = "3",
+    ["DFFlagDisableGPUOcclusion"] = "True",
+    ["FFlagDisableMultiSample"] = "True",
+    ["FFlagDisableHDR"] = "True",
+    ["FFlagDisableToneMapping"] = "True",
+    ["FFlagRenderDisableForwardLights"] = "True",
+    ["DFIntNumberOfRenderPasses"] = "1",
+    ["DFIntMaxConcurrentRenderPasses"] = "1",
     ["FFlagTaskSchedulerLimitTargetFpsTo2402"] = "False",
     ["FFlagGameBasicSettingsFramerateCap5"] = "False",
-    ["FFlagRenderGpuTextureCompressor"] = "True",
-    ["FFlagBaseThreadPoolUseRuntime2"] = "True",
-    ["FFlagCacheTextBoundsInGuiText"] = "True",
-    ["FFlagRbxStorageUseMemCache"] = "True",
-    ["FFlagDebugForceGenerateHSR"] = "True",
-    ["FFlagRenderInitShadowmaps"] = "True",
-    ["FFlagFastGPULightCulling3"] = "True",
 }
 
+local function applyAllFlags()
+    if not hasSetFFlag then return 0 end
+    local count = 0
+    for k, v in pairs(OPTIMIZE_FLAGS) do
+        pcall(function()
+            setfflag(k, tostring(v))
+            count = count + 1
+        end)
+    end
+    return count
+end
+
 -- ============================================
--- UI HELPERS (viền mỏng)
+-- 3. ENGINE-LEVEL OPTIMIZATION (Chạy ngầm)
+-- ============================================
+local optimizeActive = false
+
+local function startEngineOptimizations()
+    if optimizeActive then return end
+    optimizeActive = true
+
+    -- 3.1. Cài đặt Rendering
+    pcall(function()
+        settings().Rendering.QualityLevel = Enum.QualityLevel.Level01
+        settings().Rendering.MeshPartDetailLevel = Enum.MeshPartDetailLevel.Level01
+        settings().Rendering.AnimationWeightedBlendFix = Enum.AnimationWeightedBlendFix.Disabled
+        settings().Rendering.EagerBulkExecution = true
+    end)
+
+    -- 3.2. Streaming
+    pcall(function()
+        Workspace.StreamingEnabled = true
+        Workspace.StreamingTargetRadius = 80
+        Workspace.StreamingMinRadius = 40
+    end)
+
+    -- 3.3. Xóa PostEffect/Sky/Atmosphere (Giữ nguyên Brightness/Ambient)
+    pcall(function()
+        for _, v in ipairs(Lighting:GetChildren()) do
+            if v:IsA("PostEffect") or v:IsA("Sky") or v:IsA("Atmosphere") or v:IsA("Clouds") then
+                v:Destroy()
+            end
+        end
+        Lighting.GlobalShadows = false
+    end)
+
+    -- 3.4. Tắt Water Terrain
+    pcall(function()
+        if Terrain then
+            Terrain.WaterWaveSize = 0
+            Terrain.WaterWaveSpeed = 0
+            Terrain.WaterReflectance = 0
+            Terrain.WaterTransparency = 0
+            Terrain.Decoration = false
+        end
+    end)
+
+    -- 3.5. Dọn rác Workspace (Part, Decal, Particle...)
+    local charModels = {}
+    local function watchChar(plr)
+        if plr.Character then charModels[plr.Character] = true end
+        plr.CharacterAdded:Connect(function(c) charModels[c] = true end)
+    end
+    for _, plr in ipairs(Players:GetPlayers()) do watchChar(plr) end
+    Players.PlayerAdded:Connect(watchChar)
+
+    local function isChar(v)
+        local cur = v
+        while cur do
+            if charModels[cur] then return true end
+            if cur:IsA("Accessory") or cur:IsA("Tool") then return true end
+            cur = cur.Parent
+        end
+        return false
+    end
+
+    local killTypes = {
+        ParticleEmitter = true, Trail = true, Smoke = true, Fire = true,
+        Sparkles = true, Beam = true, Highlight = true, SelectionBox = true,
+        BoxHandleAdornment = true, PointLight = true, SpotLight = true,
+        SurfaceLight = true, ForceField = true, Explosion = true,
+        Animation = true, SurfaceAppearance = true, Decal = true, Texture = true, SpecialMesh = true,
+    }
+
+    local function handleObject(v)
+        if v:IsA("BillboardGui") or v:IsA("TextLabel") or v:IsA("TextButton") or v:IsA("Humanoid") then return end
+        if isChar(v) then return end
+        local cn = v.ClassName
+        if killTypes[cn] then
+            pcall(function() v:Destroy() end)
+        elseif cn == "Part" or cn == "MeshPart" or cn == "UnionOperation" or cn == "WedgePart" then
+            pcall(function()
+                v.Material = Enum.Material.SmoothPlastic
+                v.Reflectance = 0
+                v.CastShadow = false
+            end)
+        end
+    end
+
+    task.spawn(function()
+        local descendants = Workspace:GetDescendants()
+        for i = 1, #descendants do
+            handleObject(descendants[i])
+            if i % 1000 == 0 then task.wait() end
+        end
+    end)
+
+    Workspace.DescendantAdded:Connect(function(v)
+        task.defer(function() pcall(function() handleObject(v) end) end)
+    end)
+
+    -- 3.6. Culling (Ẩn Part xa Camera)
+    local CULL_DIST_SQ = 70 * 70
+    local culled = {}
+    task.spawn(function()
+        while true do
+            task.wait(0.8)
+            pcall(function()
+                if not Camera then return end
+                local camPos = Camera.CFrame.Position
+                for _, v in ipairs(Workspace:GetChildren()) do
+                    if v:IsA("BasePart") and not isChar(v) then
+                        local pos = v.Position
+                        if pos.Y >= camPos.Y - 3 then
+                            local dx, dy, dz = pos.X - camPos.X, pos.Y - camPos.Y, pos.Z - camPos.Z
+                            local shouldHide = (dx*dx + dy*dy + dz*dz) > CULL_DIST_SQ
+                            if shouldHide and not culled[v] then
+                                culled[v] = true
+                                pcall(function() v.LocalTransparencyModifier = 1 end)
+                            elseif not shouldHide and culled[v] then
+                                culled[v] = false
+                                pcall(function() v.LocalTransparencyModifier = 0 end)
+                            end
+                        end
+                    end
+                end
+            end)
+        end
+    end)
+
+    -- 3.7. Tắt Sound xa
+    task.spawn(function()
+        while true do
+            task.wait(8)
+            pcall(function()
+                if not Camera then return end
+                local camPos = Camera.CFrame.Position
+                for _, v in ipairs(Workspace:GetDescendants()) do
+                    if v:IsA("Sound") and v.Playing then
+                        local parent = v.Parent
+                        if parent and parent:IsA("BasePart") then
+                            local d = parent.Position - camPos
+                            if d.X*d.X + d.Y*d.Y + d.Z*d.Z > 4900 then
+                                v.Volume = 0
+                            end
+                        end
+                    end
+                end
+            end)
+        end
+    end)
+
+    -- 3.8. Giới hạn Light active
+    pcall(function()
+        local count = 0
+        for _, v in ipairs(Lighting:GetDescendants()) do
+            if v:IsA("PointLight") or v:IsA("SpotLight") or v:IsA("SurfaceLight") then
+                count = count + 1
+                if count > 8 then v.Enabled = false end
+            end
+        end
+    end)
+
+    -- 3.9. Anti-AFK
+    pcall(function()
+        LocalPlayer.Idled:Connect(function()
+            pcall(function()
+                VirtualUser:CaptureController()
+                VirtualUser:ClickButton2(Vector2.new())
+            end)
+        end)
+    end)
+
+    task.spawn(function()
+        while true do
+            task.wait(100)
+            pcall(function()
+                VirtualUser:CaptureController()
+                VirtualUser:ClickButton2(Vector2.new())
+            end)
+        end
+    end)
+
+    -- 3.10. GC chạy chậm
+    task.spawn(function()
+        while true do
+            task.wait(60)
+            pcall(function() collectgarbage("collect") end)
+        end
+    end)
+end
+
+-- ============================================
+-- 4. UI HELPERS (Mono + Glow)
 -- ============================================
 local function mkCorner(parent, radius)
     local c = Instance.new("UICorner")
@@ -134,10 +368,10 @@ local function mkDraggable(frame, handle)
 end
 
 -- ============================================
--- NOTIFICATION SYSTEM (2 loại duy nhất)
+-- 5. NOTIFICATION SYSTEM (2 loại thông báo)
 -- ============================================
 local notifGui = Instance.new("ScreenGui")
-notifGui.Name = "LegacyNotif_" .. HttpService:GenerateGUID(false):sub(1, 8)
+notifGui.Name = "LegacyNotif"
 notifGui.ResetOnSpawn = false
 notifGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 notifGui.DisplayOrder = 2147483647
@@ -247,25 +481,7 @@ local function showNotif(title, msg, duration)
 end
 
 -- ============================================
--- APPLY FFLAGS
--- ============================================
-local flagsApplied = false
-local appliedCount = 0
-
-local function applyAllFlags()
-    if not hasSetFFlag then return 0 end
-    local count = 0
-    for k, v in pairs(OPTIMIZE_FLAGS) do
-        pcall(function()
-            setfflag(k, tostring(v))
-            count = count + 1
-        end)
-    end
-    return count
-end
-
--- ============================================
--- LOADER UI (Simple, Modern, Gaming)
+-- 6. LOADER UI
 -- ============================================
 local mainGui = Instance.new("ScreenGui")
 mainGui.Name = "LegacyOptimizerUI"
@@ -329,7 +545,7 @@ barFill.Parent = barBg
 mkCorner(barFill, 2)
 
 -- ============================================
--- MAIN MENU
+-- 7. MAIN MENU
 -- ============================================
 local menu = Instance.new("Frame")
 menu.Size = UDim2.new(0, 280, 0, 150)
@@ -342,7 +558,6 @@ menu.Parent = mainGui
 mkCorner(menu, 10)
 mkStroke(menu, Color3.fromRGB(255, 255, 255), 0.3, 0.8)
 
--- Title row
 local menuTitle = Instance.new("TextLabel")
 menuTitle.Size = UDim2.new(1, -60, 0, 22)
 menuTitle.Position = UDim2.new(0, 12, 0, 10)
@@ -354,7 +569,6 @@ menuTitle.TextSize = 15
 menuTitle.TextXAlignment = Enum.TextXAlignment.Left
 menuTitle.Parent = menu
 
--- Beta badge v1.0
 local betaBadge = Instance.new("Frame")
 betaBadge.Size = UDim2.new(0, 40, 0, 16)
 betaBadge.Position = UDim2.new(0, 148, 0, 13)
@@ -372,7 +586,6 @@ betaLabel.Font = Enum.Font.GothamBold
 betaLabel.TextSize = 9
 betaLabel.Parent = betaBadge
 
--- Subtitle
 local menuSub = Instance.new("TextLabel")
 menuSub.Size = UDim2.new(1, -60, 0, 12)
 menuSub.Position = UDim2.new(0, 12, 0, 30)
@@ -384,7 +597,6 @@ menuSub.TextSize = 10
 menuSub.TextXAlignment = Enum.TextXAlignment.Left
 menuSub.Parent = menu
 
--- Minimize & Close buttons
 local minBtn = Instance.new("TextButton")
 minBtn.Size = UDim2.new(0, 24, 0, 24)
 minBtn.Position = UDim2.new(1, -54, 0, 10)
@@ -409,7 +621,6 @@ closeBtn.AutoButtonColor = false
 closeBtn.Parent = menu
 mkCorner(closeBtn, 6)
 
--- Hàm tạo Toggle iPhone (Mono)
 local function createToggle(yPos, labelText, defaultState, callback)
     local holder = Instance.new("Frame")
     holder.Size = UDim2.new(1, -24, 0, 32)
@@ -467,7 +678,7 @@ local function createToggle(yPos, labelText, defaultState, callback)
 end
 
 -- ============================================
--- FPS COUNTER
+-- 8. FPS COUNTER
 -- ============================================
 local fpsGui = Instance.new("ScreenGui")
 fpsGui.Name = "LegacyFPS"
@@ -582,7 +793,7 @@ task.spawn(function()
 end)
 
 -- ============================================
--- MINIMIZE BUTTON (Chữ F)
+-- 9. MINIMIZE BUTTON (Chữ F)
 -- ============================================
 local miniBtn = Instance.new("TextButton")
 miniBtn.Size = UDim2.new(0, 40, 0, 40)
@@ -606,29 +817,28 @@ miniBtn.MouseButton1Click:Connect(function()
 end)
 
 -- ============================================
--- MENU LOGIC & TOGGLES
+-- 10. MENU LOGIC & TOGGLES
 -- ============================================
 mkDraggable(menu, menuTitle)
 
+local flagsApplied = false
 local fpsVisible = true
 
 createToggle(48, "Apply FFlags", false, function(state)
     if state then
         if flagsApplied then
-            -- Đã bật trước đó, thông báo đã áp dụng
             showNotif("FFlags Already Applied", "These fflags have already been applied.", 3.5)
         else
-            -- Lần đầu bật, thực sự apply
-            appliedCount = applyAllFlags()
+            local count = applyAllFlags()
             flagsApplied = true
-            if appliedCount > 0 then
-                showNotif("FFlags Applied", "Applied " .. appliedCount .. " fflags successfully.", 3.5)
+            if count > 0 then
+                showNotif("FFlags Applied", "Applied " .. count .. " fflags successfully.", 3.5)
+                startEngineOptimizations()
             else
                 showNotif("FFlags Error", "Executor does not support setfflag.", 3.5)
             end
         end
     else
-        -- Tắt toggle: chỉ reset trạng thái, không revert flag (không thể)
         flagsApplied = false
     end
 end)
@@ -650,7 +860,7 @@ closeBtn.MouseButton1Click:Connect(function()
 end)
 
 -- ============================================
--- BOOT SEQUENCE
+-- 11. BOOT SEQUENCE
 -- ============================================
 task.spawn(function()
     local startTime = tick()
