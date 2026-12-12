@@ -21,19 +21,16 @@ pcall(function()
 end)
 
 local hasSetFFlag = pcall(function() return setfflag ~= nil end) and setfflag ~= nil
-local hasGetFFlag = pcall(function() return getfflag ~= nil end) and getfflag ~= nil
-
 local viewport = workspace.CurrentCamera.ViewportSize
 local SCALE = math.clamp(viewport.Y / 900, 0.7, 1.1)
 
 -- ============================================
--- FFLAGS DATABASE (Kết hợp Overhaul + Allowlist)
+-- FFLAGS DATABASE
 -- ============================================
--- Các flag trong allowlist sẽ có hiệu lực thực sự. Các flag ngoài allowlist
--- (như TaskSchedulerTargetFps) sẽ bị Roblox bỏ qua nhưng vẫn được set để
--- tương thích với các executor cũ chưa cập nhật allowlist.
+-- Các flag trong allowlist có hiệu lực thật. Các flag FPS ngoài allowlist
+-- sẽ bị Roblox ignore nhưng vẫn set để tương thích executor cũ.
 local OPTIMIZE_FLAGS = {
-    -- === ALLOWLISTED (Có hiệu lực) ===
+    -- === ALLOWLISTED (có hiệu lực) ===
     ["FFlagDebugSkyGray"] = "True",
     ["FFlagDebugGraphicsPreferD3D11"] = "True",
     ["DFFlagTextureQualityOverrideEnabled"] = "True",
@@ -47,50 +44,31 @@ local OPTIMIZE_FLAGS = {
     ["DFFlagDebugPauseVoxelizer"] = "True",
     ["DFIntDebugFRMQualityLevelOverride"] = "1",
     ["FIntDebugForceMSAASamples"] = "1",
-    ["DFFlagDisableDPIScale"] = "True",
     ["FFlagHandleAltEnterFullscreenManually"] = "False",
+    ["DFFlagDisableDPIScale"] = "True",
+    ["FIntGrassMovementReducedMotionFactor"] = "0",
     
-    -- === TỪ OVERHAUL (Có thể bị allowlist chặn) ===
+    -- === FPS & Overhaul (ngoài allowlist, có thể bị ignore) ===
     ["DFIntTaskSchedulerTargetFps"] = "9999",
     ["FIntTaskSchedulerAutoThreadLimit"] = "6",
     ["FIntTaskSchedulerAsyncTasksMinimumThreadCount"] = "2",
     ["FIntTaskSchedulerMaxNumOfJobs"] = "86",
     ["DFFlagPreloadAsyncSupportTexturePack"] = "True",
     ["DFFlagVideoCaptureServiceEnabled"] = "False",
-    ["DFFlagSampleAndRefreshRakPing"] = "True",
     ["DFFlagRakNetUseSlidingWindow4"] = "True",
-    ["DFFlagEnableSoundPreloading"] = "True",
     ["DFFlagOptimizePartsInPart"] = "True",
     ["DFFlagDebugPerfMode"] = "True",
     ["DFIntMaxReceiveToDeserializeLatencyMilliseconds"] = "15",
     ["DFIntNetworkInDeserializeLimitGameplayMsClient"] = "6",
-    ["DFIntNetworkInProcessLimitGameplayMsClient"] = "6",
     ["DFIntClientPacketHealthyAllocationPercent"] = "20",
     ["DFIntClientPacketMaxFrameMicroseconds"] = "200",
-    ["DFIntClientPacketExcessMicroseconds"] = "1000",
-    ["DFIntClientPacketMinMicroseconds"] = "1",
-    ["DFIntClientPacketMaxDelayMs"] = "11",
-    ["DFIntMaxWaitTimeBeforeForcePacketProcessMS"] = "1",
-    ["DFIntMaxProcessPacketsStepsPerCyclic"] = "5000",
-    ["DFIntDataSenderRate"] = "1000",
     ["DFIntDataSenderMaxBandwidthBps"] = "2147483647",
-    ["DFIntDataSenderMaxJoinBandwidthBps"] = "2147483647",
     ["DFIntS2PhysicsSenderRate"] = "1000",
-    ["DFIntS2NumPhysicsPacketsPerStep"] = "100",
-    ["DFIntPhysicsSenderMaxBandwidthBps"] = "2147483647",
-    ["DFIntPhysicsSenderMaxBandwidthBpsScaling"] = "1000",
     ["DFFlagPhysicsSkipNonRealTimeHumanoidForceCalc2"] = "True",
-    ["DFIntSignalRHubConnectionHeartbeatTimerRateMs"] = "1000",
-    ["DFIntSignalRHubConnectionBaseRetryTimeMs"] = "100",
-    ["DFIntSignalRCoreKeepAlivePingPeriodMs"] = "250",
-    ["DFIntSignalRCoreServerTimeoutMs"] = "11100",
     ["DFIntSignalRCoreTimerMs"] = "750",
-    ["DFIntSignalRCoreRpcQueueSize"] = "256",
     ["DFIntAnimationLodFacsVisibilityDenominator"] = "0",
     ["DFIntAnimationLodFacsDistanceMin"] = "0",
     ["DFIntAnimationLodFacsDistanceMax"] = "0",
-    ["DFIntDebugDynamicRenderKiloPixels"] = "1100",
-    ["DFIntDebugRestrictGCDistance"] = "1",
     ["FIntRenderMaxShadowAtlasUsageBeforeDownscale"] = "80",
     ["FIntRenderShadowMapDepthCacheMemLimit"] = "192",
     ["FIntUITextureMaxRenderTextureSize"] = "1024",
@@ -100,7 +78,6 @@ local OPTIMIZE_FLAGS = {
     ["FIntRobloxGuiBlurIntensity"] = "0",
     ["FIntTerrainArraySliceSize"] = "0",
     ["FIntRenderShadowmapBias"] = "0",
-    ["FIntGrassMovementReducedMotionFactor"] = "0",
     ["FIntRenderLocalLightFadeInMs"] = "0",
     ["FFlagRenderAllocateShadowMapResourcesOnDemand"] = "True",
     ["FFlagTaskSchedulerLimitTargetFpsTo2402"] = "False",
@@ -115,7 +92,7 @@ local OPTIMIZE_FLAGS = {
 }
 
 -- ============================================
--- UI HELPERS
+-- UI HELPERS (viền mỏng)
 -- ============================================
 local function mkCorner(parent, radius)
     local c = Instance.new("UICorner")
@@ -126,9 +103,9 @@ end
 
 local function mkStroke(parent, color, transparency, thickness)
     local s = Instance.new("UIStroke")
-    s.Thickness = thickness or 1
+    s.Thickness = thickness or 0.5
     s.Color = color or Color3.fromRGB(255, 255, 255)
-    s.Transparency = transparency or 0.5
+    s.Transparency = transparency or 0.6
     s.Parent = parent
     return s
 end
@@ -157,7 +134,7 @@ local function mkDraggable(frame, handle)
 end
 
 -- ============================================
--- NOTIFICATION SYSTEM (Mono + Glow)
+-- NOTIFICATION SYSTEM (2 loại duy nhất)
 -- ============================================
 local notifGui = Instance.new("ScreenGui")
 notifGui.Name = "LegacyNotif_" .. HttpService:GenerateGUID(false):sub(1, 8)
@@ -199,11 +176,8 @@ local function showNotif(title, msg, duration)
     frame.BorderSizePixel = 0
     frame.Parent = container
     mkCorner(frame, 8)
+    mkStroke(frame, Color3.fromRGB(255, 255, 255), 0.3, 0.8)
 
-    -- Glow stroke trắng
-    local stroke = mkStroke(frame, Color3.fromRGB(255, 255, 255), 0.3, 1.5)
-
-    -- Accent line trắng mảnh
     local accent = Instance.new("Frame")
     accent.Size = UDim2.new(1, 0, 0, 2)
     accent.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
@@ -275,6 +249,9 @@ end
 -- ============================================
 -- APPLY FFLAGS
 -- ============================================
+local flagsApplied = false
+local appliedCount = 0
+
 local function applyAllFlags()
     if not hasSetFFlag then return 0 end
     local count = 0
@@ -313,7 +290,7 @@ loadCard.BackgroundTransparency = 0.1
 loadCard.BorderSizePixel = 0
 loadCard.Parent = loader
 mkCorner(loadCard, 10)
-mkStroke(loadCard, Color3.fromRGB(255, 255, 255), 0.4, 1.5)
+mkStroke(loadCard, Color3.fromRGB(255, 255, 255), 0.4, 0.8)
 
 local loadTitle = Instance.new("TextLabel")
 loadTitle.Size = UDim2.new(1, -20, 0, 22)
@@ -363,7 +340,7 @@ menu.BorderSizePixel = 0
 menu.Visible = false
 menu.Parent = mainGui
 mkCorner(menu, 10)
-mkStroke(menu, Color3.fromRGB(255, 255, 255), 0.3, 1.5)
+mkStroke(menu, Color3.fromRGB(255, 255, 255), 0.3, 0.8)
 
 -- Title row
 local menuTitle = Instance.new("TextLabel")
@@ -377,7 +354,7 @@ menuTitle.TextSize = 15
 menuTitle.TextXAlignment = Enum.TextXAlignment.Left
 menuTitle.Parent = menu
 
--- Beta badge
+-- Beta badge v1.0
 local betaBadge = Instance.new("Frame")
 betaBadge.Size = UDim2.new(0, 40, 0, 16)
 betaBadge.Position = UDim2.new(0, 148, 0, 13)
@@ -490,7 +467,7 @@ local function createToggle(yPos, labelText, defaultState, callback)
 end
 
 -- ============================================
--- FPS COUNTER (Theo ảnh, Mono/Trắng)
+-- FPS COUNTER
 -- ============================================
 local fpsGui = Instance.new("ScreenGui")
 fpsGui.Name = "LegacyFPS"
@@ -508,9 +485,8 @@ fpsCounter.BackgroundTransparency = 0.05
 fpsCounter.BorderSizePixel = 0
 fpsCounter.Parent = fpsGui
 mkCorner(fpsCounter, 20)
-mkStroke(fpsCounter, Color3.fromRGB(255, 255, 255), 0.5, 1)
+mkStroke(fpsCounter, Color3.fromRGB(255, 255, 255), 0.5, 0.8)
 
--- Icon Đồng hồ (Trắng)
 local clockIcon = Instance.new("Frame")
 clockIcon.Size = UDim2.new(0, 16, 0, 16)
 clockIcon.Position = UDim2.new(0, 12, 0.5, -8)
@@ -555,7 +531,6 @@ sep.BackgroundColor3 = Color3.fromRGB(80, 80, 80)
 sep.BorderSizePixel = 0
 sep.Parent = fpsCounter
 
--- Icon Wifi (Trắng)
 local wifiIcon = Instance.new("TextLabel")
 wifiIcon.Size = UDim2.new(0, 16, 1, 0)
 wifiIcon.Position = UDim2.new(0, 118, 0, 0)
@@ -590,7 +565,6 @@ pingLbl.Parent = fpsCounter
 
 mkDraggable(fpsCounter, fpsCounter)
 
--- FPS/Ping update loop
 local frameCount = 0
 RunService.RenderStepped:Connect(function() frameCount = frameCount + 1 end)
 
@@ -622,7 +596,7 @@ miniBtn.AutoButtonColor = false
 miniBtn.Visible = false
 miniBtn.Parent = mainGui
 mkCorner(miniBtn, 20)
-mkStroke(miniBtn, Color3.fromRGB(255, 255, 255), 0.3, 1.5)
+mkStroke(miniBtn, Color3.fromRGB(255, 255, 255), 0.3, 0.8)
 
 mkDraggable(miniBtn, miniBtn)
 
@@ -636,16 +610,26 @@ end)
 -- ============================================
 mkDraggable(menu, menuTitle)
 
-local fflagsEnabled = false
 local fpsVisible = true
 
 createToggle(48, "Apply FFlags", false, function(state)
-    fflagsEnabled = state
     if state then
-        local count = applyAllFlags()
-        showNotif("FFlags Applied", "Applied " .. count .. " fflags successfully.", 3.5)
+        if flagsApplied then
+            -- Đã bật trước đó, thông báo đã áp dụng
+            showNotif("FFlags Already Applied", "These fflags have already been applied.", 3.5)
+        else
+            -- Lần đầu bật, thực sự apply
+            appliedCount = applyAllFlags()
+            flagsApplied = true
+            if appliedCount > 0 then
+                showNotif("FFlags Applied", "Applied " .. appliedCount .. " fflags successfully.", 3.5)
+            else
+                showNotif("FFlags Error", "Executor does not support setfflag.", 3.5)
+            end
+        end
     else
-        showNotif("FFlags Disabled", "FFlag changes will apply next session.", 3.5)
+        -- Tắt toggle: chỉ reset trạng thái, không revert flag (không thể)
+        flagsApplied = false
     end
 end)
 
@@ -692,8 +676,6 @@ task.spawn(function()
     task.wait(0.4)
     loader:Destroy()
     menu.Visible = true
-    
-    showNotif("System Ready", "Legacy Optimizer v1.0 loaded.", 4)
 end)
 
 print("[Legacy Optimizer v1.0] Loaded — by @realz29001 on tiktok")
