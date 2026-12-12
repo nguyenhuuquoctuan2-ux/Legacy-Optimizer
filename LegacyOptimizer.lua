@@ -66,7 +66,6 @@ local AUTO_RUN_ENABLED = false
 -- ============================================
 -- 3. FFLAGS DATABASE
 -- ============================================
--- Toàn bộ flag Overhaul chạy trước, sau đó đến Custom
 local overhaul_flags = {
     ["DFIntTaskSchedulerTargetFps"] = "9999", ["FIntTaskSchedulerAutoThreadLimit"] = "6",
     ["FIntTaskSchedulerAsyncTasksMinimumThreadCount"] = "2", ["FIntTaskSchedulerMaxNumOfJobs"] = "86",
@@ -198,14 +197,20 @@ local function mkDraggable(frame, handle)
 end
 
 -- ============================================
--- 5. iOS NOTIFICATION SYSTEM (Góc phải dưới, bo tròn)
+-- 5. NOTIFICATION SYSTEM (Trắng đen, bo tròn, có âm thanh)
 -- ============================================
 local notifGui = Instance.new("ScreenGui")
 notifGui.Name = "LegacyNotif"
 notifGui.ResetOnSpawn = false
 notifGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-notifGui.DisplayOrder = 2147483647 -- TOP MOST
+notifGui.DisplayOrder = 2147483647
 pcall(function() notifGui.Parent = uiParent end)
+
+-- Sound
+local notifSound = Instance.new("Sound")
+notifSound.SoundId = "rbxassetid://9095920212"
+notifSound.Volume = 0.4
+notifSound.Parent = notifGui
 
 local activeNotifs = {}
 local NOTIF_W = 280
@@ -232,20 +237,20 @@ local function showNotif(title, msg, isError)
 
     local bg = Instance.new("Frame")
     bg.Size = UDim2.new(1, 0, 1, 0)
-    bg.BackgroundColor3 = Color3.fromRGB(28, 28, 32)
+    bg.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
     bg.BackgroundTransparency = 0.1
     bg.BorderSizePixel = 0
     bg.Parent = container
-    mkCorner(bg, 999) -- Pill shape
+    mkCorner(bg, 999)
 
-    local strokeColor = isError and Color3.fromRGB(255, 69, 58) or Color3.fromRGB(48, 209, 88)
+    local strokeColor = isError and Color3.fromRGB(255, 69, 58) or Color3.fromRGB(255, 255, 255)
     mkStroke(bg, strokeColor, 0.6, 0.8)
 
     local icon = Instance.new("Frame")
     icon.Size = UDim2.new(0, 34, 0, 34)
     icon.Position = UDim2.new(0, 16, 0.5, -17)
-    icon.BackgroundColor3 = strokeColor
-    icon.BackgroundTransparency = 0.15
+    icon.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+    icon.BackgroundTransparency = 0.5
     icon.BorderSizePixel = 0
     icon.Parent = bg
     mkCorner(icon, 10)
@@ -254,7 +259,7 @@ local function showNotif(title, msg, isError)
     iconLbl.Size = UDim2.new(1, 0, 1, 0)
     iconLbl.BackgroundTransparency = 1
     iconLbl.Text = isError and "!" or "✓"
-    iconLbl.TextColor3 = strokeColor
+    iconLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
     iconLbl.Font = Enum.Font.GothamBold
     iconLbl.TextSize = 18
     iconLbl.Parent = icon
@@ -275,7 +280,7 @@ local function showNotif(title, msg, isError)
     msgLbl.Position = UDim2.new(0, 60, 0, 30)
     msgLbl.BackgroundTransparency = 1
     msgLbl.Text = msg
-    msgLbl.TextColor3 = Color3.fromRGB(170, 170, 180)
+    msgLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
     msgLbl.Font = Enum.Font.Gotham
     msgLbl.TextSize = 10
     msgLbl.TextWrapped = true
@@ -286,6 +291,11 @@ local function showNotif(title, msg, isError)
     local data = { Container = container }
     table.insert(activeNotifs, 1, data)
     updateNotifs()
+
+    -- Play sound
+    pcall(function()
+        notifSound:Play()
+    end)
 
     task.delay(3.5, function()
         local idx = table.find(activeNotifs, data)
@@ -329,6 +339,7 @@ local function startEngineOptimizations()
         Workspace.StreamingEnabled = true
         Workspace.StreamingTargetRadius = 80
         Workspace.StreamingMinRadius = 40
+        Workspace.StreamOutBehavior = Enum.StreamOutBehavior.Opportunistic
     end)
 
     pcall(function()
@@ -559,7 +570,7 @@ task.spawn(function()
 end)
 
 -- ============================================
--- 9. MAIN MENU (Title xám, nền đen)
+-- 9. MAIN MENU
 -- ============================================
 local menu = Instance.new("Frame")
 menu.Size = UDim2.new(0, 300, 0, 420)
@@ -579,7 +590,6 @@ task.spawn(function()
     end
 end)
 
--- Title Bar
 local titleBar = Instance.new("Frame")
 titleBar.Size = UDim2.new(1, 0, 0, 40)
 titleBar.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
@@ -657,7 +667,6 @@ closeBtn.ZIndex = 100
 closeBtn.Parent = titleBar
 mkCorner(closeBtn, 14)
 
--- Tab Bar (3 Tabs)
 local tabBar = Instance.new("Frame")
 tabBar.Size = UDim2.new(1, -32, 0, 36)
 tabBar.Position = UDim2.new(0, 16, 0, 60)
@@ -693,21 +702,18 @@ local fflagTab, fflagTabLbl = createTabBtn("FFlag", 0, 0.33)
 local miscTab, miscTabLbl = createTabBtn("Misc", 0.33, 0.34)
 local extraTab, extraTabLbl = createTabBtn("Extra", 0.67, 0.33)
 
--- Content Area
 local contentArea = Instance.new("Frame")
 contentArea.Size = UDim2.new(1, -32, 1, -108)
 contentArea.Position = UDim2.new(0, 16, 0, 102)
 contentArea.BackgroundTransparency = 1
 contentArea.Parent = menu
 
--- Page FFlag
 local fflagPage = Instance.new("Frame")
 fflagPage.Size = UDim2.new(1, 0, 1, 0)
 fflagPage.BackgroundTransparency = 1
 fflagPage.Visible = true
 fflagPage.Parent = contentArea
 
--- Page Misc (Dùng ScrollingFrame để tránh tràn)
 local miscPage = Instance.new("ScrollingFrame")
 miscPage.Size = UDim2.new(1, 0, 1, 0)
 miscPage.BackgroundTransparency = 1
@@ -718,7 +724,6 @@ miscPage.CanvasSize = UDim2.new(0, 0, 0, 350)
 miscPage.Visible = false
 miscPage.Parent = contentArea
 
--- Page Extra
 local extraPage = Instance.new("Frame")
 extraPage.Size = UDim2.new(1, 0, 1, 0)
 extraPage.BackgroundTransparency = 1
@@ -793,27 +798,20 @@ createToggle(fflagPage, 0, "Apply FFlags", false, function(state)
         if FLAGS_APPLIED then
             showNotif("Already Applied", "These fflags have already been applied.", false)
         else
-            -- Chạy FFlag Overhaul trước
             local totalFlags = 0
             pcall(function()
                 for k, v in pairs(overhaul_flags) do setfflag(k, tostring(v)) end
                 totalFlags = totalFlags + #overhaul_flags
             end)
-            
-            task.wait(0.2) -- Delay nhẹ
-            
-            -- Chạy Custom FFlag sau
+            task.wait(0.2)
             pcall(function()
                 for k, v in pairs(custom_flags) do setfflag(k, tostring(v)) end
                 totalFlags = totalFlags + #custom_flags
             end)
-            
-            -- Sky xám tự động
             pcall(function()
                 Lighting.Ambient = Color3.fromRGB(128, 128, 128)
                 Lighting.OutdoorAmbient = Color3.fromRGB(128, 128, 128)
             end)
-            
             FLAGS_APPLIED = true
             showNotif("FFlags Applied", "Applied " .. totalFlags .. " fflags successfully.", false)
             startEngineOptimizations()
@@ -842,7 +840,6 @@ createToggle(miscPage, 46, "Reduce Camera Shakes", false, function(state)
     end
 end)
 
--- Set FOV
 local fovFrame = Instance.new("Frame")
 fovFrame.Size = UDim2.new(1, -4, 0, 40)
 fovFrame.Position = UDim2.new(0, 0, 0, 92)
@@ -887,7 +884,6 @@ fovInput.FocusLost:Connect(function()
     end
 end)
 
--- Infinite Yield
 local iyBtn = Instance.new("TextButton")
 iyBtn.Size = UDim2.new(1, -4, 0, 40)
 iyBtn.Position = UDim2.new(0, 0, 0, 138)
@@ -932,7 +928,6 @@ openIyBtn.MouseButton1Click:Connect(function()
     end)
 end)
 
--- Follow TikTok
 local tiktokRow = Instance.new("Frame")
 tiktokRow.Size = UDim2.new(1, -4, 0, 40)
 tiktokRow.Position = UDim2.new(0, 0, 0, 184)
@@ -975,7 +970,6 @@ copyBtn.MouseButton1Click:Connect(function()
     end
 end)
 
--- Rejoin
 local rejoinBtn = Instance.new("TextButton")
 rejoinBtn.Size = UDim2.new(1, -4, 0, 40)
 rejoinBtn.Position = UDim2.new(0, 0, 0, 230)
@@ -996,7 +990,6 @@ rejoinBtn.MouseButton1Click:Connect(function()
     end)
 end)
 
--- Auto Run on Rejoin
 createToggle(miscPage, 276, "Auto Run on Rejoin", false, function(state)
     AUTO_RUN_ENABLED = state
     if state then
@@ -1021,6 +1014,12 @@ local function applyHeadless()
         head.Transparency = IS_HEADLESS and 1 or 0
         local face = head:FindFirstChild("face")
         if face then face.Transparency = IS_HEADLESS and 1 or 0 end
+        local mesh = head:FindFirstChildOfClass("SpecialMesh")
+        if mesh then mesh.Transparency = IS_HEADLESS and 1 or 0 end
+    end
+    local neck = LocalPlayer.Character:FindFirstChild("Neck")
+    if neck and neck:IsA("Motor6D") then
+        neck.Transparency = IS_HEADLESS and 1 or 0
     end
 end
 
@@ -1040,12 +1039,12 @@ createToggle(extraPage, 0, "Headless", false, function(state)
 end)
 
 -- ============================================
--- 14. CAMERA SHAKE FIX
+-- 14. CAMERA SHAKE FIX (Hoạt động thực sự)
 -- ============================================
 local BIND_NAME = "AntiShake_System"
 pcall(function() RunService:UnbindFromRenderStep(BIND_NAME) end)
 
-RunService:BindToRenderStep(BIND_NAME, Enum.RenderPriority.Camera.Value + 1, function()
+RunService:BindToRenderStep(BIND_NAME, Enum.RenderPriority.Camera.Value + 10, function()
     if not IS_SHAKE_REDUCED then return end
     local char = LocalPlayer.Character
     if not char then return end
