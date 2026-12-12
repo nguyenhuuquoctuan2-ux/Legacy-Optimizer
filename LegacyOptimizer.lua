@@ -60,9 +60,10 @@ local IS_SHAKE_REDUCED = false
 local ORIGINAL_FOV = Camera.FieldOfView
 local FLAGS_APPLIED = false
 local FPS_GUI = nil
+local AUTO_RUN_ENABLED = false
 
 -- ============================================
--- 3. FFLAGS DATABASE (Toàn bộ FFlag đã cung cấp)
+-- 3. FFLAGS DATABASE
 -- ============================================
 local flagtables = {
     -- Custom / Overhaul
@@ -247,7 +248,7 @@ local function mkDraggable(frame, handle)
 end
 
 -- ============================================
--- 5. iOS NOTIFICATION SYSTEM (Dynamic Island Style, không blur)
+-- 5. iOS NOTIFICATION SYSTEM (Bo tròn hoàn toàn)
 -- ============================================
 local notifGui = Instance.new("ScreenGui")
 notifGui.Name = "LegacyNotif"
@@ -281,10 +282,11 @@ local function showNotif(title, msg, isError)
     local bg = Instance.new("Frame")
     bg.Size = UDim2.new(1, 0, 1, 0)
     bg.BackgroundColor3 = Color3.fromRGB(28, 28, 32)
-    bg.BackgroundTransparency = 0.15
+    bg.BackgroundTransparency = 0.1
     bg.BorderSizePixel = 0
     bg.Parent = container
-    mkCorner(bg, 20)
+    -- BO TRÒN GÓC NOTIFY
+    mkCorner(bg, 999)
 
     local strokeColor = isError and Color3.fromRGB(255, 69, 58) or Color3.fromRGB(48, 209, 88)
     mkStroke(bg, strokeColor, 0.7, 0.8)
@@ -362,7 +364,7 @@ if not setfflag then
 end
 
 -- ============================================
--- 7. ENGINE OPTIMIZATION (Potato Style, giảm chói)
+-- 7. ENGINE OPTIMIZATION (Giữ độ sáng mặc định)
 -- ============================================
 local optimizeActive = false
 
@@ -370,21 +372,7 @@ local function startEngineOptimizations()
     if optimizeActive then return end
     optimizeActive = true
 
-    -- 7.1. Chuyển Lighting sang Voxel (giảm chói, tăng FPS)
-    pcall(function()
-        Lighting.Technology = Enum.Technology.Voxel
-        Lighting.GlobalShadows = false
-        Lighting.FogEnd = 999999999
-        Lighting.FogStart = 0
-        Lighting.Brightness = 1
-        Lighting.Ambient = Color3.fromRGB(100, 100, 100)
-        Lighting.OutdoorAmbient = Color3.fromRGB(100, 100, 100)
-        Lighting.ShadowSoftness = 0
-        Lighting.EnvironmentDiffuseScale = 0
-        Lighting.EnvironmentSpecularScale = 0
-    end)
-
-    -- 7.2. Rendering settings
+    -- 7.1. Rendering settings
     pcall(function()
         settings().Rendering.QualityLevel = Enum.QualityLevel.Level01
         settings().Rendering.MeshPartDetailLevel = Enum.MeshPartDetailLevel.Level01
@@ -392,14 +380,14 @@ local function startEngineOptimizations()
         settings().Rendering.EagerBulkExecution = true
     end)
 
-    -- 7.3. Streaming
+    -- 7.2. Streaming
     pcall(function()
         Workspace.StreamingEnabled = true
         Workspace.StreamingTargetRadius = 80
         Workspace.StreamingMinRadius = 40
     end)
 
-    -- 7.4. Xóa PostEffect, Sky, Atmosphere, Clouds
+    -- 7.3. Xóa PostEffect, Sky, Atmosphere, Clouds
     pcall(function()
         for _, v in ipairs(Lighting:GetChildren()) do
             if v:IsA("PostEffect") or v:IsA("Sky") or v:IsA("Atmosphere") or v:IsA("Clouds") then
@@ -408,7 +396,7 @@ local function startEngineOptimizations()
         end
     end)
 
-    -- 7.5. Tối ưu Terrain: Xóa gợn sóng, giữ màu nước
+    -- 7.4. Tối ưu Terrain: Xóa gợn sóng, giữ màu nước
     pcall(function()
         if Terrain then
             Terrain.WaterWaveSize = 0
@@ -419,7 +407,7 @@ local function startEngineOptimizations()
         end
     end)
 
-    -- 7.6. Dọn rác Workspace (Potato style)
+    -- 7.5. Dọn rác Workspace (Potato style)
     local charModels = {}
     local function watchChar(plr)
         if plr.Character then charModels[plr.Character] = true end
@@ -473,7 +461,7 @@ local function startEngineOptimizations()
         task.defer(function() pcall(function() handleObject(v) end) end)
     end)
 
-    -- 7.7. Culling (Ẩn Part xa)
+    -- 7.6. Culling (Ẩn Part xa)
     local CULL_DIST_SQ = 70 * 70
     local culled = {}
     task.spawn(function()
@@ -502,7 +490,7 @@ local function startEngineOptimizations()
         end
     end)
 
-    -- 7.8. Tắt Sound xa
+    -- 7.7. Tắt Sound xa
     task.spawn(function()
         while true do
             task.wait(8)
@@ -522,7 +510,7 @@ local function startEngineOptimizations()
         end
     end)
 
-    -- 7.9. Giới hạn Light
+    -- 7.8. Giới hạn Light
     pcall(function()
         local count = 0
         for _, v in ipairs(Lighting:GetDescendants()) do
@@ -533,7 +521,7 @@ local function startEngineOptimizations()
         end
     end)
 
-    -- 7.10. Anti-AFK
+    -- 7.9. Anti-AFK
     pcall(function()
         LocalPlayer.Idled:Connect(function()
             pcall(function()
@@ -552,7 +540,7 @@ local function startEngineOptimizations()
         end
     end)
 
-    -- 7.11. GC chậm
+    -- 7.10. GC chậm
     task.spawn(function()
         while true do
             task.wait(60)
@@ -568,7 +556,7 @@ local mainGui = Instance.new("ScreenGui")
 mainGui.Name = "LegacyOptimizerUI"
 mainGui.ResetOnSpawn = false
 mainGui.IgnoreGuiInset = true
-mainGui.DisplayOrder = 2147483646
+mainGui.DisplayOrder = 2147483647 -- UU TIÊN CAO NHẤT
 mainGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 mainGui.Parent = uiParent
 
@@ -638,8 +626,8 @@ end)
 -- 9. MAIN MENU (Title xám, nền đen)
 -- ============================================
 local menu = Instance.new("Frame")
-menu.Size = UDim2.new(0, 300, 0, 340)
-menu.Position = UDim2.new(0.5, -150, 0.5, -170)
+menu.Size = UDim2.new(0, 300, 0, 390)
+menu.Position = UDim2.new(0.5, -150, 0.5, -195)
 menu.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
 menu.BorderSizePixel = 0
 menu.Visible = false
@@ -825,7 +813,7 @@ local function createToggle(parent, yPos, labelText, defaultState, callback)
 end
 
 -- ============================================
--- 11. CHỨC NĂNG TAB FFLAG (Sky xám tự động)
+-- 11. CHỨC NĂNG TAB FFLAG
 -- ============================================
 createToggle(fflagPage, 0, "Apply FFlags", false, function(state)
     if state then
@@ -839,14 +827,10 @@ createToggle(fflagPage, 0, "Apply FFlags", false, function(state)
                 for k, v in pairs(flagtables) do setfflag(k, tostring(v)) end
             end)
             
-            -- Sky xám tự động
+            -- Sky xám (giữ độ sáng mặc định)
             pcall(function()
-                Lighting.Technology = Enum.Technology.Voxel
-                Lighting.Brightness = 1
-                Lighting.Ambient = Color3.fromRGB(100, 100, 100)
-                Lighting.OutdoorAmbient = Color3.fromRGB(100, 100, 100)
-                Lighting.EnvironmentDiffuseScale = 0
-                Lighting.EnvironmentSpecularScale = 0
+                Lighting.Ambient = Color3.fromRGB(128, 128, 128)
+                Lighting.OutdoorAmbient = Color3.fromRGB(128, 128, 128)
             end)
             
             FLAGS_APPLIED = true
@@ -861,7 +845,7 @@ end)
 -- ============================================
 -- 12. CHỨC NĂNG TAB MISC
 -- ============================================
--- FPS Counter (dùng fpsGui.Enabled)
+-- 12.1 FPS Counter
 createToggle(miscPage, 0, "FPS Counter", true, function(state)
     IS_FPS_ENABLED = state
     if FPS_GUI then
@@ -869,7 +853,7 @@ createToggle(miscPage, 0, "FPS Counter", true, function(state)
     end
 end)
 
--- Reduce Camera Shakes (chuẩn xác)
+-- 12.2 Reduce Camera Shakes (Hoạt động thực sự)
 createToggle(miscPage, 46, "Reduce Camera Shakes", false, function(state)
     IS_SHAKE_REDUCED = state
     if state then
@@ -879,10 +863,54 @@ createToggle(miscPage, 46, "Reduce Camera Shakes", false, function(state)
     end
 end)
 
--- Infinite Yield
+-- 12.3 Set FOV
+local fovFrame = Instance.new("Frame")
+fovFrame.Size = UDim2.new(1, 0, 0, 40)
+fovFrame.Position = UDim2.new(0, 0, 0, 92)
+fovFrame.BackgroundColor3 = Color3.fromRGB(30, 30, 35)
+fovFrame.BorderSizePixel = 0
+fovFrame.Parent = miscPage
+mkCorner(fovFrame, 12)
+
+local fovLbl = Instance.new("TextLabel")
+fovLbl.Size = UDim2.new(1, -80, 1, 0)
+fovLbl.Position = UDim2.new(0, 14, 0, 0)
+fovLbl.BackgroundTransparency = 1
+fovLbl.Text = "Set FOV"
+fovLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+fovLbl.Font = Enum.Font.GothamMedium
+fovLbl.TextSize = 11
+fovLbl.TextXAlignment = Enum.TextXAlignment.Left
+fovLbl.Parent = fovFrame
+
+local fovInput = Instance.new("TextBox")
+fovInput.Size = UDim2.new(0, 60, 0, 26)
+fovInput.Position = UDim2.new(1, -75, 0.5, -13)
+fovInput.BackgroundColor3 = Color3.fromRGB(45, 45, 50)
+fovInput.BorderSizePixel = 0
+fovInput.Text = tostring(ORIGINAL_FOV)
+fovInput.TextColor3 = Color3.fromRGB(255, 255, 255)
+fovInput.Font = Enum.Font.GothamBold
+fovInput.TextSize = 11
+fovInput.ClearTextOnFocus = false
+fovInput.Parent = fovFrame
+mkCorner(fovInput, 8)
+
+fovInput.FocusLost:Connect(function()
+    local val = tonumber(fovInput.Text)
+    if val and val >= 30 and val <= 120 then
+        Camera.FieldOfView = val
+        showNotif("FOV Updated", "FOV set to " .. val, false)
+    else
+        fovInput.Text = tostring(ORIGINAL_FOV)
+        showNotif("Error", "FOV must be between 30 and 120", true)
+    end
+end)
+
+-- 12.4 Infinite Yield
 local iyBtn = Instance.new("TextButton")
 iyBtn.Size = UDim2.new(1, 0, 0, 40)
-iyBtn.Position = UDim2.new(0, 0, 0, 92)
+iyBtn.Position = UDim2.new(0, 0, 0, 138)
 iyBtn.BackgroundColor3 = Color3.fromRGB(30, 30, 35)
 iyBtn.BorderSizePixel = 0
 iyBtn.Text = ""
@@ -923,10 +951,10 @@ openIyBtn.MouseButton1Click:Connect(function()
     end)
 end)
 
--- Follow TikTok
+-- 12.5 Follow TikTok
 local tiktokRow = Instance.new("Frame")
 tiktokRow.Size = UDim2.new(1, 0, 0, 40)
-tiktokRow.Position = UDim2.new(0, 0, 0, 138)
+tiktokRow.Position = UDim2.new(0, 0, 0, 184)
 tiktokRow.BackgroundColor3 = Color3.fromRGB(30, 30, 35)
 tiktokRow.BorderSizePixel = 0
 tiktokRow.Parent = miscPage
@@ -965,10 +993,10 @@ copyBtn.MouseButton1Click:Connect(function()
     end
 end)
 
--- Rejoin
+-- 12.6 Rejoin
 local rejoinBtn = Instance.new("TextButton")
 rejoinBtn.Size = UDim2.new(1, 0, 0, 40)
-rejoinBtn.Position = UDim2.new(0, 0, 0, 184)
+rejoinBtn.Position = UDim2.new(0, 0, 0, 230)
 rejoinBtn.BackgroundColor3 = Color3.fromRGB(30, 30, 35)
 rejoinBtn.BorderSizePixel = 0
 rejoinBtn.Text = "Rejoin Server"
@@ -986,28 +1014,44 @@ rejoinBtn.MouseButton1Click:Connect(function()
     end)
 end)
 
+-- 12.7 Auto Run on Rejoin
+createToggle(miscPage, 276, "Auto Run on Rejoin", false, function(state)
+    AUTO_RUN_ENABLED = state
+    if state then
+        pcall(function()
+            if queue_on_teleport then
+                queue_on_teleport("loadstring(game:HttpGet('https://raw.githubusercontent.com/nguyenhuuquoctuan2-ux/fflag_injector/main/fflaginjector.lua'))()")
+            end
+        end)
+        showNotif("Auto Run", "Will run script on next teleport.", false)
+    else
+        showNotif("Auto Run", "Disabled.", false)
+    end
+end)
+
 -- ============================================
 -- 13. CAMERA SHAKE FIX (Hoạt động thực sự)
 -- ============================================
 local BIND_NAME = "AntiShake_System"
 pcall(function() RunService:UnbindFromRenderStep(BIND_NAME) end)
 
-RunService:BindToRenderStep(BIND_NAME, Enum.RenderPriority.Camera.Value + 10, function()
+RunService:BindToRenderStep(BIND_NAME, Enum.RenderPriority.Camera.Value + 1, function()
     if not IS_SHAKE_REDUCED then return end
     local char = LocalPlayer.Character
     if not char then return end
     
-    -- Reset Humanoid CameraOffset về 0
+    -- Reset CameraOffset
     local hum = char:FindFirstChildOfClass("Humanoid")
-    if hum and hum.CameraOffset ~= Vector3.new(0, 0, 0) then
+    if hum then
         hum.CameraOffset = Vector3.new(0, 0, 0)
     end
     
-    -- Làm sạch CFrame: giữ nguyên vị trí và hướng nhìn
-    local currentCF = Camera.CFrame
-    local pos = currentCF.Position
-    local lookAt = pos + currentCF.LookVector
-    Camera.CFrame = CFrame.new(pos, lookAt)
+    -- Làm sạch CFrame: loại bỏ hoàn toàn rung lắc
+    if Camera then
+        local pos = Camera.CFrame.Position
+        local look = Camera.CFrame.LookVector
+        Camera.CFrame = CFrame.new(pos, pos + look)
+    end
 end)
 
 -- ============================================
@@ -1041,13 +1085,13 @@ fflagTab.MouseButton1Click:Connect(function() switchTab("fflag") end)
 miscTab.MouseButton1Click:Connect(function() switchTab("misc") end)
 
 -- ============================================
--- 15. FPS COUNTER (Tắt được bằng Enabled)
+-- 15. FPS COUNTER (Tắt được bằng Enabled, Fix kẹt UI)
 -- ============================================
 local fpsGui = Instance.new("ScreenGui")
 fpsGui.Name = "LegacyFPS"
 fpsGui.ResetOnSpawn = false
 fpsGui.IgnoreGuiInset = true
-fpsGui.DisplayOrder = 2147483647
+fpsGui.DisplayOrder = 2147483645 -- THẤP HƠN MAIN GUI ĐỂ TRÁNH KẸT
 fpsGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 fpsGui.Parent = uiParent
 FPS_GUI = fpsGui
@@ -1189,8 +1233,8 @@ task.spawn(function()
     loader:Destroy()
     menu.Visible = true
     TweenService:Create(menu, TweenInfo.new(0.4, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
-        Size = UDim2.new(0, 300, 0, 340),
-        Position = UDim2.new(0.5, -150, 0.5, -170)
+        Size = UDim2.new(0, 300, 0, 390),
+        Position = UDim2.new(0.5, -150, 0.5, -195)
     }):Play()
     switchTab("fflag")
 end)
