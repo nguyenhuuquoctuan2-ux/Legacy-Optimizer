@@ -1,5 +1,5 @@
 -- ============================================
--- LEGACY OPTIMIZER v1.0 (FINAL PERFECT)
+-- LEGACY OPTIMIZER v1.0 (ULTIMATE EDITION)
 -- by @markx29001 on tiktok
 -- ============================================
 
@@ -56,12 +56,12 @@ destroyOldUI()
 -- 2. BIẾN TOÀN CỤC
 -- ============================================
 local IS_FPS_ENABLED = true
-local IS_SHAKE_REDUCED = false
 local IS_HEADLESS = false
 local ORIGINAL_FOV = Camera.FieldOfView
 local FLAGS_APPLIED = false
 local FPS_GUI = nil
 local AUTO_RUN_ENABLED = false
+local FPS_MODE = "Default" -- "Default" hoặc "Island"
 
 -- ============================================
 -- 3. FFLAGS DATABASE
@@ -197,7 +197,7 @@ local function mkDraggable(frame, handle)
 end
 
 -- ============================================
--- 5. NOTIFICATION SYSTEM (Trắng đen, bo tròn, có âm thanh)
+-- 5. NOTIFICATION SYSTEM (Trắng đen, có âm thanh TSB)
 -- ============================================
 local notifGui = Instance.new("ScreenGui")
 notifGui.Name = "LegacyNotif"
@@ -206,10 +206,10 @@ notifGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 notifGui.DisplayOrder = 2147483647
 pcall(function() notifGui.Parent = uiParent end)
 
--- Sound
+-- Âm thanh thông báo (TSB Style)
 local notifSound = Instance.new("Sound")
-notifSound.SoundId = "rbxassetid://9095920212"
-notifSound.Volume = 0.4
+notifSound.SoundId = "rbxassetid://6895079853"
+notifSound.Volume = 0.5
 notifSound.Parent = notifGui
 
 local activeNotifs = {}
@@ -238,13 +238,13 @@ local function showNotif(title, msg, isError)
     local bg = Instance.new("Frame")
     bg.Size = UDim2.new(1, 0, 1, 0)
     bg.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
-    bg.BackgroundTransparency = 0.1
+    bg.BackgroundTransparency = 0.05
     bg.BorderSizePixel = 0
     bg.Parent = container
     mkCorner(bg, 999)
 
     local strokeColor = isError and Color3.fromRGB(255, 69, 58) or Color3.fromRGB(255, 255, 255)
-    mkStroke(bg, strokeColor, 0.6, 0.8)
+    mkStroke(bg, strokeColor, 0.5, 1)
 
     local icon = Instance.new("Frame")
     icon.Size = UDim2.new(0, 34, 0, 34)
@@ -292,10 +292,7 @@ local function showNotif(title, msg, isError)
     table.insert(activeNotifs, 1, data)
     updateNotifs()
 
-    -- Play sound
-    pcall(function()
-        notifSound:Play()
-    end)
+    pcall(function() notifSound:Play() end)
 
     task.delay(3.5, function()
         local idx = table.find(activeNotifs, data)
@@ -320,7 +317,7 @@ if not setfflag then
 end
 
 -- ============================================
--- 7. ENGINE OPTIMIZATION (Potato Style)
+-- 7. ENGINE OPTIMIZATION
 -- ============================================
 local optimizeActive = false
 
@@ -538,7 +535,7 @@ local loadSub = Instance.new("TextLabel")
 loadSub.Size = UDim2.new(1, -20, 0, 14)
 loadSub.Position = UDim2.new(0, 14, 0, 34)
 loadSub.BackgroundTransparency = 1
-loadSub.Text = "Loading..."
+loadSub.Text = "Initializing..."
 loadSub.TextColor3 = Color3.fromRGB(160, 160, 170)
 loadSub.Font = Enum.Font.Gotham
 loadSub.TextSize = 10
@@ -562,7 +559,7 @@ barFill.Parent = barBg
 mkCorner(barFill, 2)
 
 task.spawn(function()
-    local states = { "Loading Overhaul...", "Bypassing Security...", "Optimizing Engine...", "Finalizing..." }
+    local states = { "Initializing...", "Injecting Custom Flags...", "Optimizing Engine...", "Ready." }
     for _, txt in ipairs(states) do
         loadSub.Text = txt
         task.wait(0.45)
@@ -573,8 +570,8 @@ end)
 -- 9. MAIN MENU
 -- ============================================
 local menu = Instance.new("Frame")
-menu.Size = UDim2.new(0, 300, 0, 420)
-menu.Position = UDim2.new(0.5, -150, 0.5, -210)
+menu.Size = UDim2.new(0, 300, 0, 400)
+menu.Position = UDim2.new(0.5, -150, 0.5, -200)
 menu.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
 menu.BorderSizePixel = 0
 menu.Visible = false
@@ -831,18 +828,9 @@ createToggle(miscPage, 0, "FPS Counter", true, function(state)
     end
 end)
 
-createToggle(miscPage, 46, "Reduce Camera Shakes", false, function(state)
-    IS_SHAKE_REDUCED = state
-    if state then
-        showNotif("Camera", "Camera shake effects removed.", false)
-    else
-        showNotif("Camera", "Camera shake restored.", false)
-    end
-end)
-
 local fovFrame = Instance.new("Frame")
 fovFrame.Size = UDim2.new(1, -4, 0, 40)
-fovFrame.Position = UDim2.new(0, 0, 0, 92)
+fovFrame.Position = UDim2.new(0, 0, 0, 46)
 fovFrame.BackgroundColor3 = Color3.fromRGB(30, 30, 35)
 fovFrame.BorderSizePixel = 0
 fovFrame.Parent = miscPage
@@ -886,7 +874,7 @@ end)
 
 local iyBtn = Instance.new("TextButton")
 iyBtn.Size = UDim2.new(1, -4, 0, 40)
-iyBtn.Position = UDim2.new(0, 0, 0, 138)
+iyBtn.Position = UDim2.new(0, 0, 0, 92)
 iyBtn.BackgroundColor3 = Color3.fromRGB(30, 30, 35)
 iyBtn.BorderSizePixel = 0
 iyBtn.Text = ""
@@ -930,7 +918,7 @@ end)
 
 local tiktokRow = Instance.new("Frame")
 tiktokRow.Size = UDim2.new(1, -4, 0, 40)
-tiktokRow.Position = UDim2.new(0, 0, 0, 184)
+tiktokRow.Position = UDim2.new(0, 0, 0, 138)
 tiktokRow.BackgroundColor3 = Color3.fromRGB(30, 30, 35)
 tiktokRow.BorderSizePixel = 0
 tiktokRow.Parent = miscPage
@@ -972,7 +960,7 @@ end)
 
 local rejoinBtn = Instance.new("TextButton")
 rejoinBtn.Size = UDim2.new(1, -4, 0, 40)
-rejoinBtn.Position = UDim2.new(0, 0, 0, 230)
+rejoinBtn.Position = UDim2.new(0, 0, 0, 184)
 rejoinBtn.BackgroundColor3 = Color3.fromRGB(30, 30, 35)
 rejoinBtn.BorderSizePixel = 0
 rejoinBtn.Text = "Rejoin Server"
@@ -990,7 +978,7 @@ rejoinBtn.MouseButton1Click:Connect(function()
     end)
 end)
 
-createToggle(miscPage, 276, "Auto Run on Rejoin", false, function(state)
+createToggle(miscPage, 230, "Auto Run on Rejoin", false, function(state)
     AUTO_RUN_ENABLED = state
     if state then
         pcall(function()
@@ -1039,30 +1027,7 @@ createToggle(extraPage, 0, "Headless", false, function(state)
 end)
 
 -- ============================================
--- 14. CAMERA SHAKE FIX (Hoạt động thực sự)
--- ============================================
-local BIND_NAME = "AntiShake_System"
-pcall(function() RunService:UnbindFromRenderStep(BIND_NAME) end)
-
-RunService:BindToRenderStep(BIND_NAME, Enum.RenderPriority.Camera.Value + 10, function()
-    if not IS_SHAKE_REDUCED then return end
-    local char = LocalPlayer.Character
-    if not char then return end
-    
-    local hum = char:FindFirstChildOfClass("Humanoid")
-    if hum then
-        hum.CameraOffset = Vector3.new(0, 0, 0)
-    end
-    
-    if Camera then
-        local pos = Camera.CFrame.Position
-        local look = Camera.CFrame.LookVector
-        Camera.CFrame = CFrame.new(pos, pos + look)
-    end
-end)
-
--- ============================================
--- 15. CHUYỂN TAB
+-- 14. CHUYỂN TAB
 -- ============================================
 local currentTab = "fflag"
 local function switchTab(tabName)
@@ -1093,7 +1058,7 @@ miscTab.MouseButton1Click:Connect(function() switchTab("misc") end)
 extraTab.MouseButton1Click:Connect(function() switchTab("extra") end)
 
 -- ============================================
--- 16. FPS COUNTER
+-- 15. FPS COUNTER (Default & Dynamic Island)
 -- ============================================
 local fpsGui = Instance.new("ScreenGui")
 fpsGui.Name = "LegacyFPS"
@@ -1104,18 +1069,26 @@ fpsGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 fpsGui.Parent = uiParent
 FPS_GUI = fpsGui
 
-local fpsCounter = Instance.new("Frame")
-fpsCounter.Size = UDim2.new(0, 140, 0, 34)
-fpsCounter.Position = UDim2.new(0.5, -70, 0, 15)
-fpsCounter.BackgroundColor3 = Color3.fromRGB(22, 22, 26)
-fpsCounter.BackgroundTransparency = 0.1
-fpsCounter.BorderSizePixel = 0
-fpsCounter.Parent = fpsGui
-mkCorner(fpsCounter, 10)
-mkStroke(fpsCounter, Color3.fromRGB(255, 255, 255), 0.8, 0.6)
+-- Container chung
+local fpsContainer = Instance.new("Frame")
+fpsContainer.Size = UDim2.new(0, 140, 0, 34)
+fpsContainer.Position = UDim2.new(0.5, -70, 0, 15)
+fpsContainer.BackgroundTransparency = 1
+fpsContainer.Parent = fpsGui
+mkDraggable(fpsContainer, fpsContainer)
+
+-- 15.1 Giao diện Mặc định (Default)
+local defaultFrame = Instance.new("Frame")
+defaultFrame.Size = UDim2.new(1, 0, 1, 0)
+defaultFrame.BackgroundColor3 = Color3.fromRGB(22, 22, 26)
+defaultFrame.BackgroundTransparency = 0.1
+defaultFrame.BorderSizePixel = 0
+defaultFrame.Parent = fpsContainer
+mkCorner(defaultFrame, 10)
+mkStroke(defaultFrame, Color3.fromRGB(255, 255, 255), 0.8, 0.6)
 
 local fpsLbl = Instance.new("TextLabel")
-fpsLbl.Size = UDim2.new(0, 35, 1, 0)
+fpsLbl.Size = UDim2.new(0, 30, 1, 0)
 fpsLbl.Position = UDim2.new(0, 10, 0, 0)
 fpsLbl.BackgroundTransparency = 1
 fpsLbl.Text = "FPS"
@@ -1124,11 +1097,11 @@ fpsLbl.Font = Enum.Font.GothamBold
 fpsLbl.TextSize = 10
 fpsLbl.TextXAlignment = Enum.TextXAlignment.Left
 fpsLbl.Active = false
-fpsLbl.Parent = fpsCounter
+fpsLbl.Parent = defaultFrame
 
 local fpsText = Instance.new("TextLabel")
-fpsText.Size = UDim2.new(0, 35, 1, 0)
-fpsText.Position = UDim2.new(0, 35, 0, 0)
+fpsText.Size = UDim2.new(0, 30, 1, 0)
+fpsText.Position = UDim2.new(0, 32, 0, 0)
 fpsText.BackgroundTransparency = 1
 fpsText.Text = "60"
 fpsText.TextColor3 = Color3.fromRGB(255, 255, 255)
@@ -1136,10 +1109,10 @@ fpsText.Font = Enum.Font.GothamBold
 fpsText.TextSize = 12
 fpsText.TextXAlignment = Enum.TextXAlignment.Left
 fpsText.Active = false
-fpsText.Parent = fpsCounter
+fpsText.Parent = defaultFrame
 
 local pingLbl = Instance.new("TextLabel")
-pingLbl.Size = UDim2.new(0, 25, 1, 0)
+pingLbl.Size = UDim2.new(0, 20, 1, 0)
 pingLbl.Position = UDim2.new(0.5, 5, 0, 0)
 pingLbl.BackgroundTransparency = 1
 pingLbl.Text = "MS"
@@ -1148,11 +1121,11 @@ pingLbl.Font = Enum.Font.GothamBold
 pingLbl.TextSize = 10
 pingLbl.TextXAlignment = Enum.TextXAlignment.Left
 pingLbl.Active = false
-pingLbl.Parent = fpsCounter
+pingLbl.Parent = defaultFrame
 
 local pingText = Instance.new("TextLabel")
-pingText.Size = UDim2.new(0, 35, 1, 0)
-pingText.Position = UDim2.new(0.5, 25, 0, 0)
+pingText.Size = UDim2.new(0, 30, 1, 0)
+pingText.Position = UDim2.new(0.5, 22, 0, 0)
 pingText.BackgroundTransparency = 1
 pingText.Text = "50"
 pingText.TextColor3 = Color3.fromRGB(255, 255, 255)
@@ -1160,10 +1133,70 @@ pingText.Font = Enum.Font.GothamBold
 pingText.TextSize = 12
 pingText.TextXAlignment = Enum.TextXAlignment.Left
 pingText.Active = false
-pingText.Parent = fpsCounter
+pingText.Parent = defaultFrame
 
-mkDraggable(fpsCounter, fpsCounter)
+-- 15.2 Giao diện Dynamic Island
+local islandFrame = Instance.new("Frame")
+islandFrame.Size = UDim2.new(1, 0, 1, 0)
+islandFrame.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+islandFrame.BackgroundTransparency = 0.1
+islandFrame.BorderSizePixel = 0
+islandFrame.Visible = false
+islandFrame.Parent = fpsContainer
+mkCorner(islandFrame, 999)
 
+local islandDot = Instance.new("Frame")
+islandDot.Size = UDim2.new(0, 6, 0, 6)
+islandDot.Position = UDim2.new(0, 12, 0.5, -3)
+islandDot.BackgroundColor3 = Color3.fromRGB(48, 209, 88)
+islandDot.BorderSizePixel = 0
+islandDot.Parent = islandFrame
+mkCorner(islandDot, 999)
+
+local islandText = Instance.new("TextLabel")
+islandText.Size = UDim2.new(1, -30, 1, 0)
+islandText.Position = UDim2.new(0, 24, 0, 0)
+islandText.BackgroundTransparency = 1
+islandText.Text = "60 FPS | 50 MS"
+islandText.TextColor3 = Color3.fromRGB(255, 255, 255)
+islandText.Font = Enum.Font.GothamBold
+islandText.TextSize = 11
+islandText.TextXAlignment = Enum.TextXAlignment.Center
+islandText.Active = false
+islandText.Parent = islandFrame
+
+-- 15.3 Nút chuyển đổi UI (Góc phải của Counter)
+local toggleModeBtn = Instance.new("TextButton")
+toggleModeBtn.Size = UDim2.new(0, 20, 0, 20)
+toggleModeBtn.Position = UDim2.new(1, -22, 0.5, -10)
+toggleModeBtn.BackgroundColor3 = Color3.fromRGB(40, 40, 45)
+toggleModeBtn.BackgroundTransparency = 0.5
+toggleModeBtn.Text = "↺"
+toggleModeBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+toggleModeBtn.Font = Enum.Font.GothamBold
+toggleModeBtn.TextSize = 12
+toggleModeBtn.AutoButtonColor = false
+toggleModeBtn.ZIndex = 10
+toggleModeBtn.Parent = fpsContainer
+mkCorner(toggleModeBtn, 6)
+
+toggleModeBtn.MouseButton1Click:Connect(function()
+    if FPS_MODE == "Default" then
+        FPS_MODE = "Island"
+        defaultFrame.Visible = false
+        islandFrame.Visible = true
+        fpsContainer.Size = UDim2.new(0, 120, 0, 30)
+        fpsContainer.Position = UDim2.new(0.5, -60, 0, 15)
+    else
+        FPS_MODE = "Default"
+        islandFrame.Visible = false
+        defaultFrame.Visible = true
+        fpsContainer.Size = UDim2.new(0, 140, 0, 34)
+        fpsContainer.Position = UDim2.new(0.5, -70, 0, 15)
+    end
+end)
+
+-- 15.4 Vòng lặp cập nhật FPS/Ping
 local frameCount = 0
 RunService.RenderStepped:Connect(function() frameCount = frameCount + 1 end)
 
@@ -1171,17 +1204,20 @@ task.spawn(function()
     while fpsGui.Parent do
         task.wait(1)
         if IS_FPS_ENABLED then
-            fpsText.Text = tostring(frameCount)
-            frameCount = 0
             local ping = 0
             pcall(function() ping = math.floor(Stats.Network.ServerStatsItem["Data Ping"]:GetValue()) end)
+            
+            fpsText.Text = tostring(frameCount)
             pingText.Text = tostring(ping)
+            islandText.Text = tostring(frameCount) .. " FPS | " .. tostring(ping) .. " MS"
+            
+            frameCount = 0
         end
     end
 end)
 
 -- ============================================
--- 17. MINIMIZE BUTTON
+-- 16. MINIMIZE BUTTON
 -- ============================================
 local miniBtn = Instance.new("TextButton")
 miniBtn.Size = UDim2.new(0, 44, 0, 44)
@@ -1205,7 +1241,7 @@ miniBtn.MouseButton1Click:Connect(function()
 end)
 
 -- ============================================
--- 18. MENU LOGIC & BOOT SEQUENCE
+-- 17. MENU LOGIC & BOOT SEQUENCE
 -- ============================================
 minBtn.MouseButton1Click:Connect(function()
     menu.Visible = false
@@ -1243,8 +1279,8 @@ task.spawn(function()
     loader:Destroy()
     menu.Visible = true
     TweenService:Create(menu, TweenInfo.new(0.4, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
-        Size = UDim2.new(0, 300, 0, 420),
-        Position = UDim2.new(0.5, -150, 0.5, -210)
+        Size = UDim2.new(0, 300, 0, 400),
+        Position = UDim2.new(0.5, -150, 0.5, -200)
     }):Play()
     switchTab("fflag")
 end)
