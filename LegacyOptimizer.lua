@@ -1,5 +1,5 @@
 -- ============================================
--- LEGACY OPTIMIZER v1.0 (Potato / TSB Style)
+-- LEGACY OPTIMIZER v1.0 (FINAL FIX)
 -- by @markx29001 on tiktok
 -- ============================================
 
@@ -15,6 +15,7 @@ local Camera = Workspace.CurrentCamera
 local VirtualUser = game:GetService("VirtualUser")
 local CoreGui = game:GetService("CoreGui")
 local HttpService = game:GetService("HttpService")
+local TeleportService = game:GetService("TeleportService")
 
 local LocalPlayer = Players.LocalPlayer
 local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
@@ -52,10 +53,16 @@ task.wait(0.1)
 destroyOldUI()
 
 -- ============================================
--- 2. FFLAGS DATABASE (Allowlist Focused)
+-- 2. BIẾN TOÀN CỤC (FIX LỖI FPS)
+-- ============================================
+local IS_FPS_ENABLED = true
+local IS_SHAKE_REDUCED = false
+local ORIGINAL_FOV = Camera.FieldOfView
+
+-- ============================================
+-- 3. FFLAGS DATABASE
 -- ============================================
 local flagtables = {
-    -- Các flag nằm trong Allowlist (có tác dụng thật)
     ["DFIntDebugFRMQualityLevelOverride"] = "1",
     ["DFIntCSGLevelOfDetailSwitchingDistance"] = "0",
     ["DFIntCSGLevelOfDetailSwitchingDistanceL12"] = "0",
@@ -67,7 +74,6 @@ local flagtables = {
     ["DFFlagTextureQualityOverrideEnabled"] = "True",
     ["DFIntTextureQualityOverride"] = "1",
     ["FFlagDebugSkyGray"] = "True",
-    -- Các flag ngoài allowlist (có thể bị ignore, nhưng vẫn set)
     ["DFIntTaskSchedulerTargetFps"] = "9999",
     ["FFlagDisableVSync"] = "True",
     ["FFlagDisableTextures"] = "True",
@@ -95,7 +101,7 @@ local flagtables = {
 }
 
 -- ============================================
--- 3. UI HELPERS
+-- 4. UI HELPERS
 -- ============================================
 local function mkCorner(parent, radius)
     local c = Instance.new("UICorner")
@@ -137,7 +143,7 @@ local function mkDraggable(frame, handle)
 end
 
 -- ============================================
--- 4. BADGE NOTIFICATION SYSTEM
+-- 5. BADGE NOTIFICATION SYSTEM
 -- ============================================
 local notifGui = Instance.new("ScreenGui")
 notifGui.Name = "LegacyNotif"
@@ -220,7 +226,7 @@ local function showBadge(title, msg, isError)
 end
 
 -- ============================================
--- 5. EXECUTOR CHECK
+-- 6. EXECUTOR CHECK
 -- ============================================
 if not setfflag then
     showBadge("ERROR", "UNSUPPORTED EXECUTOR", true)
@@ -228,17 +234,14 @@ if not setfflag then
 end
 
 -- ============================================
--- 6. ENGINE OPTIMIZATION (Potato / TSB Style)
+-- 7. ENGINE OPTIMIZATION (Potato / TSB Style)
 -- ============================================
 local optimizeActive = false
-local originalFOV = Camera.FieldOfView
-local shakeReductionActive = false
 
 local function startEngineOptimizations()
     if optimizeActive then return end
     optimizeActive = true
 
-    -- 6.1. Cài đặt Rendering
     pcall(function()
         settings().Rendering.QualityLevel = Enum.QualityLevel.Level01
         settings().Rendering.MeshPartDetailLevel = Enum.MeshPartDetailLevel.Level01
@@ -246,14 +249,12 @@ local function startEngineOptimizations()
         settings().Rendering.EagerBulkExecution = true
     end)
 
-    -- 6.2. Streaming (giảm tải bộ nhớ)
     pcall(function()
         Workspace.StreamingEnabled = true
         Workspace.StreamingTargetRadius = 80
         Workspace.StreamingMinRadius = 40
     end)
 
-    -- 6.3. Xóa PostEffect, Sky, Atmosphere
     pcall(function()
         for _, v in ipairs(Lighting:GetChildren()) do
             if v:IsA("PostEffect") or v:IsA("Sky") or v:IsA("Atmosphere") or v:IsA("Clouds") then
@@ -263,21 +264,18 @@ local function startEngineOptimizations()
         Lighting.GlobalShadows = false
     end)
 
-    -- 6.4. Tối ưu Terrain (Nước phẳng, giữ màu)
+    -- Tối ưu Terrain: Xóa gợn sóng, giữ màu nước
     pcall(function()
         if Terrain then
-            -- Xóa gợn sóng
             Terrain.WaterWaveSize = 0
             Terrain.WaterWaveSpeed = 0
-            -- Giữ lại màu nước cơ bản (có thể chỉnh màu tại đây nếu muốn)
-            -- Terrain.WaterColor = Color3.fromRGB(0, 100, 200) -- Màu xanh mặc định
             Terrain.WaterReflectance = 0
-            Terrain.WaterTransparency = 0.3 -- Giữ độ trong suốt vừa phải
+            Terrain.WaterTransparency = 0.3
             Terrain.Decoration = false
         end
     end)
 
-    -- 6.5. Dọn rác Workspace & Xóa hiệu ứng
+    -- Dọn rác Workspace & Xóa hiệu ứng
     local charModels = {}
     local function watchChar(plr)
         if plr.Character then charModels[plr.Character] = true end
@@ -331,7 +329,7 @@ local function startEngineOptimizations()
         task.defer(function() pcall(function() handleObject(v) end) end)
     end)
 
-    -- 6.6. Culling (Ẩn Part xa)
+    -- Culling (Ẩn Part xa)
     local CULL_DIST_SQ = 70 * 70
     local culled = {}
     task.spawn(function()
@@ -360,7 +358,7 @@ local function startEngineOptimizations()
         end
     end)
 
-    -- 6.7. Tắt Sound xa
+    -- Tắt Sound xa
     task.spawn(function()
         while true do
             task.wait(8)
@@ -380,7 +378,7 @@ local function startEngineOptimizations()
         end
     end)
 
-    -- 6.8. Giới hạn Light
+    -- Giới hạn Light
     pcall(function()
         local count = 0
         for _, v in ipairs(Lighting:GetDescendants()) do
@@ -391,7 +389,7 @@ local function startEngineOptimizations()
         end
     end)
 
-    -- 6.9. Anti-AFK
+    -- Anti-AFK
     pcall(function()
         LocalPlayer.Idled:Connect(function()
             pcall(function()
@@ -410,7 +408,7 @@ local function startEngineOptimizations()
         end
     end)
 
-    -- 6.10. GC chậm
+    -- GC chậm
     task.spawn(function()
         while true do
             task.wait(60)
@@ -420,7 +418,7 @@ local function startEngineOptimizations()
 end
 
 -- ============================================
--- 7. LOADER UI
+-- 8. LOADER UI
 -- ============================================
 local mainGui = Instance.new("ScreenGui")
 mainGui.Name = "LegacyOptimizerUI"
@@ -493,7 +491,7 @@ task.spawn(function()
 end)
 
 -- ============================================
--- 8. MAIN MENU (2 Tabs: FFlag, Misc)
+-- 9. MAIN MENU (2 Tabs: FFlag, Misc)
 -- ============================================
 local menu = Instance.new("Frame")
 menu.Size = UDim2.new(0, 300, 0, 340)
@@ -624,7 +622,7 @@ miscPage.Visible = false
 miscPage.Parent = contentArea
 
 -- ============================================
--- 9. TẠO TOGGLE FUNCTION
+-- 10. TẠO TOGGLE FUNCTION
 -- ============================================
 local function createToggle(parent, yPos, labelText, defaultState, callback)
     local holder = Instance.new("Frame")
@@ -683,10 +681,9 @@ local function createToggle(parent, yPos, labelText, defaultState, callback)
 end
 
 -- ============================================
--- 10. CHỨC NĂNG TAB FFLAG
+-- 11. CHỨC NĂNG TAB FFLAG (Bỏ Sky Selector, tự động xám)
 -- ============================================
 local flagsApplied = false
-local currentSkyColor = "Default"
 
 createToggle(fflagPage, 0, "Apply FFlags", false, function(state)
     if state then
@@ -700,16 +697,8 @@ createToggle(fflagPage, 0, "Apply FFlags", false, function(state)
                 for k, v in pairs(flagtables) do setfflag(k, tostring(v)) end
             end)
             
-            if currentSkyColor == "Gray" then
-                pcall(function() setfflag("FFlagDebugSkyGray", "True") end)
-                pcall(function() Lighting.Brightness = 2; Lighting.Ambient = Color3.fromRGB(128,128,128); Lighting.OutdoorAmbient = Color3.fromRGB(128,128,128) end)
-            elseif currentSkyColor == "Black" then
-                pcall(function() setfflag("FFlagDebugSkyGray", "False") end)
-                pcall(function() Lighting.Brightness = 0; Lighting.Ambient = Color3.new(0,0,0); Lighting.OutdoorAmbient = Color3.new(0,0,0) end)
-            else
-                pcall(function() setfflag("FFlagDebugSkyGray", "False") end)
-                pcall(function() Lighting.Brightness = 2; Lighting.Ambient = Color3.fromRGB(128,128,128); Lighting.OutdoorAmbient = Color3.fromRGB(128,128,128) end)
-            end
+            -- Tự động set sky thành màu xám
+            pcall(function() Lighting.Brightness = 2; Lighting.Ambient = Color3.fromRGB(128,128,128); Lighting.OutdoorAmbient = Color3.fromRGB(128,128,128) end)
             
             flagsApplied = true
             showBadge("FFlags Applied", "Applied " .. totalFlags .. " fflags successfully.", false)
@@ -720,86 +709,17 @@ createToggle(fflagPage, 0, "Apply FFlags", false, function(state)
     end
 end)
 
--- Sky Selector (3 Màu)
-local skyFrame = Instance.new("Frame")
-skyFrame.Size = UDim2.new(1, 0, 0, 40)
-skyFrame.Position = UDim2.new(0, 0, 0, 46)
-skyFrame.BackgroundColor3 = Color3.fromRGB(28, 28, 33)
-skyFrame.BorderSizePixel = 0
-skyFrame.Parent = fflagPage
-mkCorner(skyFrame, 12)
-
-local skyLbl = Instance.new("TextLabel")
-skyLbl.Size = UDim2.new(0.4, 0, 1, 0)
-skyLbl.Position = UDim2.new(0, 14, 0, 0)
-skyLbl.BackgroundTransparency = 1
-skyLbl.Text = "Sky Color"
-skyLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
-skyLbl.Font = Enum.Font.GothamMedium
-skyLbl.TextSize = 11
-skyLbl.TextXAlignment = Enum.TextXAlignment.Left
-skyLbl.Parent = skyFrame
-
-local function createSkyBtn(text, xPos)
-    local b = Instance.new("TextButton")
-    b.Size = UDim2.new(0, 50, 0, 26)
-    b.Position = UDim2.new(1, xPos, 0.5, -13)
-    b.BackgroundColor3 = Color3.fromRGB(45, 45, 50)
-    b.BorderSizePixel = 0
-    b.Text = text
-    b.TextColor3 = Color3.fromRGB(200, 200, 210)
-    b.Font = Enum.Font.GothamBold
-    b.TextSize = 10
-    b.AutoButtonColor = false
-    b.Parent = skyFrame
-    mkCorner(b, 8)
-    return b
-end
-
-local defBtn = createSkyBtn("Default", -180)
-local grayBtn = createSkyBtn("Gray", -125)
-local blackBtn = createSkyBtn("Black", -70)
-
-local function updateSkyBtns()
-    defBtn.BackgroundColor3 = currentSkyColor == "Default" and Color3.fromRGB(255,255,255) or Color3.fromRGB(45,45,50)
-    defBtn.TextColor3 = currentSkyColor == "Default" and Color3.fromRGB(0,0,0) or Color3.fromRGB(200,200,210)
-    grayBtn.BackgroundColor3 = currentSkyColor == "Gray" and Color3.fromRGB(255,255,255) or Color3.fromRGB(45,45,50)
-    grayBtn.TextColor3 = currentSkyColor == "Gray" and Color3.fromRGB(0,0,0) or Color3.fromRGB(200,200,210)
-    blackBtn.BackgroundColor3 = currentSkyColor == "Black" and Color3.fromRGB(255,255,255) or Color3.fromRGB(45,45,50)
-    blackBtn.TextColor3 = currentSkyColor == "Black" and Color3.fromRGB(0,0,0) or Color3.fromRGB(200,200,210)
-end
-updateSkyBtns()
-
-local function applySkyColor()
-    if not flagsApplied then return end
-    if currentSkyColor == "Gray" then
-        pcall(function() setfflag("FFlagDebugSkyGray", "True") end)
-        pcall(function() Lighting.Brightness = 2; Lighting.Ambient = Color3.fromRGB(128,128,128); Lighting.OutdoorAmbient = Color3.fromRGB(128,128,128) end)
-    elseif currentSkyColor == "Black" then
-        pcall(function() setfflag("FFlagDebugSkyGray", "False") end)
-        pcall(function() Lighting.Brightness = 0; Lighting.Ambient = Color3.new(0,0,0); Lighting.OutdoorAmbient = Color3.new(0,0,0) end)
-    else
-        pcall(function() setfflag("FFlagDebugSkyGray", "False") end)
-        pcall(function() Lighting.Brightness = 2; Lighting.Ambient = Color3.fromRGB(128,128,128); Lighting.OutdoorAmbient = Color3.fromRGB(128,128,128) end)
-    end
-end
-
-defBtn.MouseButton1Click:Connect(function() currentSkyColor = "Default"; updateSkyBtns(); applySkyColor() end)
-grayBtn.MouseButton1Click:Connect(function() currentSkyColor = "Gray"; updateSkyBtns(); applySkyColor() end)
-blackBtn.MouseButton1Click:Connect(function() currentSkyColor = "Black"; updateSkyBtns(); applySkyColor() end)
-
 -- ============================================
--- 11. CHỨC NĂNG TAB MISC
+-- 12. CHỨC NĂNG TAB MISC
 -- ============================================
-local fpsVisible = true
 createToggle(miscPage, 0, "FPS Counter", true, function(state)
-    fpsVisible = state
+    IS_FPS_ENABLED = state
     fpsGui.Visible = state
 end)
 
--- Reduce Camera Shakes (Fixed)
+-- Reduce Camera Shakes (Fixed - Dùng BindToRenderStep)
 createToggle(miscPage, 46, "Reduce Camera Shakes", false, function(state)
-    shakeReductionActive = state
+    IS_SHAKE_REDUCED = state
     if state then
         showBadge("Camera", "Camera shake effects removed.", false)
     else
@@ -893,7 +813,7 @@ copyBtn.MouseButton1Click:Connect(function()
     end
 end)
 
--- Rejoin
+-- Rejoin (Fixed - Dùng Teleport)
 local rejoinBtn = Instance.new("TextButton")
 rejoinBtn.Size = UDim2.new(1, 0, 0, 40)
 rejoinBtn.Position = UDim2.new(0, 0, 0, 184)
@@ -909,30 +829,27 @@ mkCorner(rejoinBtn, 12)
 
 rejoinBtn.MouseButton1Click:Connect(function()
     showBadge("Server", "Rejoining same server...", false)
-    TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, LocalPlayer)
+    pcall(function()
+        TeleportService:Teleport(game.PlaceId, LocalPlayer)
+    end)
 end)
 
--- Logic Camera Shake (Fixed - theo chuẩn cộng đồng)
--- Sử dụng BindToRenderStep với priority thấp hơn Camera để "gỡ" rung trước khi camera cập nhật
+-- Logic Camera Shake (Fixed - BindToRenderStep)
 RunService:BindToRenderStep("AntiShake", Enum.RenderPriority.Camera.Value - 1, function()
-    if shakeReductionActive and Camera then
-        -- Lưu lại CFrame hiện tại
+    if IS_SHAKE_REDUCED and Camera then
         local currentCF = Camera.CFrame
-        -- Reset về vị trí tĩnh (loại bỏ mọi offset rung từ frame trước)
-        -- Cách này hiệu quả vì nó chạy TRƯỚC khi camera chính cập nhật
         Camera.CFrame = CFrame.new(currentCF.Position) * (currentCF - currentCF.Position)
     end
 end)
 
 -- ============================================
--- 12. CHUYỂN TAB (Animation mượt)
+-- 13. CHUYỂN TAB (Animation mượt)
 -- ============================================
 local currentTab = "fflag"
 local function switchTab(tabName)
     if currentTab == tabName then return end
     currentTab = tabName
     
-    -- Ẩn/hiện page với fade
     if tabName == "fflag" then
         fflagPage.Visible = true
         miscPage.Visible = false
@@ -941,7 +858,6 @@ local function switchTab(tabName)
         miscPage.Visible = true
     end
     
-    -- Animation cho tab button
     TweenService:Create(fflagTab, TweenInfo.new(0.3, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
         BackgroundTransparency = tabName == "fflag" and 0 or 1
     }):Play()
@@ -949,21 +865,15 @@ local function switchTab(tabName)
         BackgroundTransparency = tabName == "misc" and 0 or 1
     }):Play()
     
-    -- Màu chữ
     fflagTabLbl.TextColor3 = tabName == "fflag" and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(160, 160, 170)
     miscTabLbl.TextColor3 = tabName == "misc" and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(160, 160, 170)
-    
-    -- Animation nhẹ cho nội dung (fade in)
-    local activePage = tabName == "fflag" and fflagPage or miscPage
-    activePage.BackgroundTransparency = 1
-    TweenService:Create(activePage, TweenInfo.new(0.2), { BackgroundTransparency = 1 }):Play() -- Giữ transparent vì page không có background
 end
 
 fflagTab.MouseButton1Click:Connect(function() switchTab("fflag") end)
 miscTab.MouseButton1Click:Connect(function() switchTab("misc") end)
 
 -- ============================================
--- 13. FPS COUNTER (Real, có thể tắt)
+-- 14. FPS COUNTER (Fixed - Tắt được)
 -- ============================================
 local fpsGui = Instance.new("ScreenGui")
 fpsGui.Name = "LegacyFPS"
@@ -1035,8 +945,7 @@ RunService.RenderStepped:Connect(function() frameCount = frameCount + 1 end)
 task.spawn(function()
     while fpsGui.Parent do
         task.wait(1)
-        -- CHỈ UPDATE KHI BIẾN fpsVisible = TRUE
-        if fpsVisible then
+        if IS_FPS_ENABLED then
             fpsText.Text = tostring(frameCount)
             frameCount = 0
             local ping = 0
@@ -1047,7 +956,7 @@ task.spawn(function()
 end)
 
 -- ============================================
--- 14. MINIMIZE BUTTON
+-- 15. MINIMIZE BUTTON
 -- ============================================
 local miniBtn = Instance.new("TextButton")
 miniBtn.Size = UDim2.new(0, 44, 0, 44)
@@ -1071,7 +980,7 @@ miniBtn.MouseButton1Click:Connect(function()
 end)
 
 -- ============================================
--- 15. MENU LOGIC & BOOT SEQUENCE
+-- 16. MENU LOGIC & BOOT SEQUENCE
 -- ============================================
 mkDraggable(menu, menuTitle)
 
