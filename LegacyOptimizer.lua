@@ -24,12 +24,10 @@ pcall(function()
     if gethui then uiParent = gethui() end
 end)
 
-local hasSetFFlag = pcall(function() return setfflag ~= nil end) and setfflag ~= nil
-local viewport = workspace.CurrentCamera.ViewportSize
-local SCALE = math.clamp(viewport.Y / 900, 0.7, 1.1)
+local SCALE = math.clamp(workspace.CurrentCamera.ViewportSize.Y / 900, 0.7, 1.1)
 
 -- ============================================
--- 1. DỌN DẸP UI CŨ (Tránh chồng chéo)
+-- 1. DỌN DẸP UI CŨ
 -- ============================================
 local function destroyOldUI()
     for _, v in pairs(PlayerGui:GetChildren()) do
@@ -56,87 +54,183 @@ task.wait(0.1)
 destroyOldUI()
 
 -- ============================================
--- 2. FFLAGS DATABASE (Kết hợp Overhaul + Allowlist)
+-- 2. FFLAGS & EXECUTOR CHECK (Chuẩn theo file cũ)
 -- ============================================
-local OPTIMIZE_FLAGS = {
-    -- Allowlist (Có hiệu lực thật)
-    ["FFlagDebugSkyGray"] = "True",
-    ["DFFlagTextureQualityOverrideEnabled"] = "True",
-    ["DFIntTextureQualityOverride"] = "1",
-    ["DFIntCSGLevelOfDetailSwitchingDistance"] = "0",
-    ["DFIntCSGLevelOfDetailSwitchingDistanceL12"] = "0",
-    ["DFIntCSGLevelOfDetailSwitchingDistanceL23"] = "0",
-    ["DFIntCSGLevelOfDetailSwitchingDistanceL34"] = "0",
-    ["FIntFRMMaxGrassDistance"] = "0",
-    ["FIntFRMMinGrassDistance"] = "0",
-    ["DFFlagDebugPauseVoxelizer"] = "True",
-    ["DFIntDebugFRMQualityLevelOverride"] = "1",
-    ["FIntDebugForceMSAASamples"] = "1",
-    ["FFlagHandleAltEnterFullscreenManually"] = "False",
-    ["DFFlagDisableDPIScale"] = "True",
-    ["FIntGrassMovementReducedMotionFactor"] = "0",
-    
-    -- FPS & Engine (Có thể bị Roblox ignore)
-    ["DFIntTaskSchedulerTargetFps"] = "9999",
-    ["DFIntFrameRateCap"] = "9999",
-    ["DFIntMaxFrameRate"] = "9999",
-    ["FFlagDisableVSync"] = "True",
-    ["DFIntTextureQualityOverride"] = "0",
-    ["FFlagTextureQualityOverride"] = "True",
-    ["FFlagDisableTextures"] = "True",
-    ["FFlagDisableSurfaceAppearance"] = "True",
-    ["DFFlagDisableSSAO"] = "True",
-    ["FFlagDisableSSAO"] = "True",
-    ["FFlagDisablePostFx"] = "True",
-    ["FFlagDisableBloom"] = "True",
-    ["FFlagDisableDepthOfField"] = "True",
-    ["FFlagDisableSunRays"] = "True",
-    ["FFlagDisableAntiAliasing"] = "True",
-    ["FFlagDisableMotionBlur"] = "True",
-    ["FFlagRenderShadowIntensity"] = "0",
-    ["FFlagRenderShadowIntensityOverride"] = "True",
-    ["FFlagDisableShadows"] = "True",
-    ["FFlagDisableAtmosphere"] = "True",
-    ["FFlagDisableSky"] = "True",
-    ["FFlagDisableFog"] = "True",
-    ["FFlagDisableTerrainDecoration"] = "True",
-    ["FFlagDisableLODTransitions"] = "True",
-    ["FFlagForceLOD0"] = "True",
-    ["DFIntLODBias"] = "8",
-    ["DFFlagDebugRenderForceTechnologyVoxel"] = "True",
-    ["FFlagDebugPauseVoxelizer"] = "True",
-    ["DFIntSolverSpringDamping"] = "0",
-    ["DFIntMaxSimultaneousPhysicsJobs"] = "1",
-    ["DFIntPhysicsStepPerFrame"] = "1",
-    ["DFIntMaximumCollisionIterations"] = "1",
-    ["DFIntSolverConvergenceIterations"] = "1",
-    ["DFIntFrameBufferPoolSize"] = "1",
-    ["DFIntDebugEngineOptimizationLevel"] = "3",
-    ["DFFlagDisableGPUOcclusion"] = "True",
-    ["FFlagDisableMultiSample"] = "True",
-    ["FFlagDisableHDR"] = "True",
-    ["FFlagDisableToneMapping"] = "True",
-    ["FFlagRenderDisableForwardLights"] = "True",
-    ["DFIntNumberOfRenderPasses"] = "1",
+local flagtables = {
+    ["FFlagDebugSkyGray"] = "True", ["DFFlagTextureQualityOverrideEnabled"] = "True",
+    ["DFIntTextureQualityOverride"] = "1", ["DFIntCSGLevelOfDetailSwitchingDistance"] = "0",
+    ["DFIntCSGLevelOfDetailSwitchingDistanceL12"] = "0", ["DFIntCSGLevelOfDetailSwitchingDistanceL23"] = "0",
+    ["DFIntCSGLevelOfDetailSwitchingDistanceL34"] = "0", ["FIntFRMMaxGrassDistance"] = "0",
+    ["FIntFRMMinGrassDistance"] = "0", ["DFFlagDebugPauseVoxelizer"] = "True",
+    ["DFIntDebugFRMQualityLevelOverride"] = "1", ["FIntDebugForceMSAASamples"] = "1",
+    ["FFlagHandleAltEnterFullscreenManually"] = "False", ["DFFlagDisableDPIScale"] = "True",
+    ["FIntGrassMovementReducedMotionFactor"] = "0", ["DFIntTaskSchedulerTargetFps"] = "9999",
+    ["DFIntFrameRateCap"] = "9999", ["DFIntMaxFrameRate"] = "9999",
+    ["FFlagDisableVSync"] = "True", ["FFlagDisableTextures"] = "True",
+    ["FFlagDisableSurfaceAppearance"] = "True", ["DFFlagDisableSSAO"] = "True",
+    ["FFlagDisableSSAO"] = "True", ["FFlagDisablePostFx"] = "True",
+    ["FFlagDisableBloom"] = "True", ["FFlagDisableDepthOfField"] = "True",
+    ["FFlagDisableSunRays"] = "True", ["FFlagDisableAntiAliasing"] = "True",
+    ["FFlagDisableMotionBlur"] = "True", ["FFlagRenderShadowIntensity"] = "0",
+    ["FFlagRenderShadowIntensityOverride"] = "True", ["FFlagDisableShadows"] = "True",
+    ["FFlagDisableAtmosphere"] = "True", ["FFlagDisableSky"] = "True",
+    ["FFlagDisableFog"] = "True", ["FFlagDisableTerrainDecoration"] = "True",
+    ["FFlagDisableLODTransitions"] = "True", ["FFlagForceLOD0"] = "True",
+    ["DFIntLODBias"] = "8", ["DFFlagDebugRenderForceTechnologyVoxel"] = "True",
+    ["FFlagDebugPauseVoxelizer"] = "True", ["DFIntSolverSpringDamping"] = "0",
+    ["DFIntMaxSimultaneousPhysicsJobs"] = "1", ["DFIntPhysicsStepPerFrame"] = "1",
+    ["DFIntMaximumCollisionIterations"] = "1", ["DFIntSolverConvergenceIterations"] = "1",
+    ["DFIntFrameBufferPoolSize"] = "1", ["DFIntDebugEngineOptimizationLevel"] = "3",
+    ["DFFlagDisableGPUOcclusion"] = "True", ["FFlagDisableMultiSample"] = "True",
+    ["FFlagDisableHDR"] = "True", ["FFlagDisableToneMapping"] = "True",
+    ["FFlagRenderDisableForwardLights"] = "True", ["DFIntNumberOfRenderPasses"] = "1",
     ["DFIntMaxConcurrentRenderPasses"] = "1",
-    ["FFlagTaskSchedulerLimitTargetFpsTo2402"] = "False",
-    ["FFlagGameBasicSettingsFramerateCap5"] = "False",
 }
 
-local function applyAllFlags()
-    if not hasSetFFlag then return 0 end
-    local count = 0
-    for k, v in pairs(OPTIMIZE_FLAGS) do
-        pcall(function()
-            setfflag(k, tostring(v))
-            count = count + 1
-        end)
-    end
-    return count
+local appliedCount = 0
+
+-- ============================================
+-- 3. UI HELPERS
+-- ============================================
+local function mkCorner(parent, radius)
+    local c = Instance.new("UICorner")
+    c.CornerRadius = UDim.new(0, radius or 6)
+    c.Parent = parent
+    return c
+end
+
+local function mkStroke(parent, color, transparency, thickness)
+    local s = Instance.new("UIStroke")
+    s.Thickness = thickness or 0.6
+    s.Color = color or Color3.fromRGB(255, 255, 255)
+    s.Transparency = transparency or 0.5
+    s.Parent = parent
+    return s
+end
+
+local function mkDraggable(frame, handle)
+    local drag, startPos, startFrame
+    handle.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            drag = true
+            startPos = UserInputService:GetMouseLocation()
+            startFrame = frame.Position
+        end
+    end)
+    UserInputService.InputChanged:Connect(function(input)
+        if not drag then return end
+        if input.UserInputType ~= Enum.UserInputType.MouseMovement and input.UserInputType ~= Enum.UserInputType.Touch then return end
+        local delta = UserInputService:GetMouseLocation() - startPos
+        frame.Position = UDim2.new(startFrame.X.Scale, startFrame.X.Offset + delta.X, startFrame.Y.Scale, startFrame.Y.Offset + delta.Y)
+    end)
+    UserInputService.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            drag = false
+        end
+    end)
 end
 
 -- ============================================
--- 3. ENGINE-LEVEL OPTIMIZATION (Chạy ngầm)
+-- 4. BADGE NOTIFICATION SYSTEM
+-- ============================================
+local notifGui = Instance.new("ScreenGui")
+notifGui.Name = "LegacyNotif"
+notifGui.ResetOnSpawn = false
+notifGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+notifGui.DisplayOrder = 2147483647
+pcall(function() notifGui.Parent = uiParent end)
+
+local activeNotifs = {}
+local NOTIF_CONST = { WIDTH = 280, HEIGHT = 70, PADDING = 10, BG = Color3.fromRGB(15, 15, 15), TEXT = Color3.fromRGB(255, 255, 255), SUB = Color3.fromRGB(170, 170, 170), SPEED = 0.35 }
+
+local function updateNotifs()
+    for i, data in ipairs(activeNotifs) do
+        local targetY = -NOTIF_CONST.PADDING - ((i - 1) * (NOTIF_CONST.HEIGHT + NOTIF_CONST.PADDING))
+        TweenService:Create(data.Container, TweenInfo.new(NOTIF_CONST.SPEED, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+            Position = UDim2.new(1, -NOTIF_CONST.PADDING, 1, targetY)
+        }):Play()
+    end
+end
+
+local function showBadge(title, msg, isError)
+    local container = Instance.new("Frame")
+    container.Size = UDim2.new(0, NOTIF_CONST.WIDTH, 0, NOTIF_CONST.HEIGHT)
+    container.Position = UDim2.new(1, 320, 1, -NOTIF_CONST.PADDING)
+    container.AnchorPoint = Vector2.new(1, 1)
+    container.BackgroundTransparency = 1
+    container.Parent = notifGui
+
+    local frame = Instance.new("Frame")
+    frame.Size = UDim2.new(1, 0, 1, 0)
+    frame.BackgroundColor3 = NOTIF_CONST.BG
+    frame.BorderSizePixel = 0
+    frame.Parent = container
+    mkCorner(frame, 8)
+    
+    local accentColor = isError and Color3.fromRGB(255, 60, 60) or Color3.fromRGB(255, 255, 255)
+    mkStroke(frame, accentColor, 0.3, 1)
+
+    local accent = Instance.new("Frame")
+    accent.Size = UDim2.new(0, 3, 1, -12)
+    accent.Position = UDim2.new(0, 6, 0, 6)
+    accent.BackgroundColor3 = accentColor
+    accent.BorderSizePixel = 0
+    accent.Parent = frame
+    mkCorner(accent, 2)
+
+    local titleLabel = Instance.new("TextLabel")
+    titleLabel.Size = UDim2.new(1, -40, 0, 20)
+    titleLabel.Position = UDim2.new(0, 16, 0, 10)
+    titleLabel.BackgroundTransparency = 1
+    titleLabel.Text = title
+    titleLabel.TextColor3 = accentColor
+    titleLabel.Font = Enum.Font.GothamBold
+    titleLabel.TextSize = 13
+    titleLabel.TextXAlignment = Enum.TextXAlignment.Left
+    titleLabel.Parent = frame
+
+    local msgLabel = Instance.new("TextLabel")
+    msgLabel.Size = UDim2.new(1, -30, 0, 30)
+    msgLabel.Position = UDim2.new(0, 16, 0, 32)
+    msgLabel.BackgroundTransparency = 1
+    msgLabel.Text = msg
+    msgLabel.TextColor3 = NOTIF_CONST.SUB
+    msgLabel.Font = Enum.Font.Gotham
+    msgLabel.TextSize = 11
+    msgLabel.TextWrapped = true
+    msgLabel.TextXAlignment = Enum.TextXAlignment.Left
+    msgLabel.TextYAlignment = Enum.TextYAlignment.Top
+    msgLabel.Parent = frame
+
+    local notifData = { Container = container }
+    table.insert(activeNotifs, 1, notifData)
+    updateNotifs()
+
+    task.delay(isError and 5 or 3.5, function()
+        local idx = table.find(activeNotifs, notifData)
+        if idx then
+            table.remove(activeNotifs, idx)
+            updateNotifs()
+        end
+        local tweenOut = TweenService:Create(container, TweenInfo.new(NOTIF_CONST.SPEED, Enum.EasingStyle.Sine, Enum.EasingDirection.In), {
+            Position = UDim2.new(1, 320, container.Position.Y.Scale, container.Position.Y.Offset)
+        })
+        tweenOut:Play()
+        tweenOut.Completed:Wait()
+        container:Destroy()
+    end)
+end
+
+-- ============================================
+-- 5. EXECUTOR CHECK (Logic chuẩn từ file cũ)
+-- ============================================
+if not setfflag then
+    showBadge("ERROR", "UNSUPPORTED EXECUTOR", true)
+    return
+end
+
+-- ============================================
+-- 6. ENGINE OPTIMIZATION
 -- ============================================
 local optimizeActive = false
 
@@ -144,7 +238,6 @@ local function startEngineOptimizations()
     if optimizeActive then return end
     optimizeActive = true
 
-    -- 3.1. Cài đặt Rendering
     pcall(function()
         settings().Rendering.QualityLevel = Enum.QualityLevel.Level01
         settings().Rendering.MeshPartDetailLevel = Enum.MeshPartDetailLevel.Level01
@@ -152,14 +245,12 @@ local function startEngineOptimizations()
         settings().Rendering.EagerBulkExecution = true
     end)
 
-    -- 3.2. Streaming
     pcall(function()
         Workspace.StreamingEnabled = true
         Workspace.StreamingTargetRadius = 80
         Workspace.StreamingMinRadius = 40
     end)
 
-    -- 3.3. Xóa PostEffect/Sky/Atmosphere (Giữ nguyên Brightness/Ambient)
     pcall(function()
         for _, v in ipairs(Lighting:GetChildren()) do
             if v:IsA("PostEffect") or v:IsA("Sky") or v:IsA("Atmosphere") or v:IsA("Clouds") then
@@ -169,7 +260,6 @@ local function startEngineOptimizations()
         Lighting.GlobalShadows = false
     end)
 
-    -- 3.4. Tắt Water Terrain
     pcall(function()
         if Terrain then
             Terrain.WaterWaveSize = 0
@@ -180,7 +270,6 @@ local function startEngineOptimizations()
         end
     end)
 
-    -- 3.5. Dọn rác Workspace (Part, Decal, Particle...)
     local charModels = {}
     local function watchChar(plr)
         if plr.Character then charModels[plr.Character] = true end
@@ -234,7 +323,6 @@ local function startEngineOptimizations()
         task.defer(function() pcall(function() handleObject(v) end) end)
     end)
 
-    -- 3.6. Culling (Ẩn Part xa Camera)
     local CULL_DIST_SQ = 70 * 70
     local culled = {}
     task.spawn(function()
@@ -263,7 +351,6 @@ local function startEngineOptimizations()
         end
     end)
 
-    -- 3.7. Tắt Sound xa
     task.spawn(function()
         while true do
             task.wait(8)
@@ -275,9 +362,7 @@ local function startEngineOptimizations()
                         local parent = v.Parent
                         if parent and parent:IsA("BasePart") then
                             local d = parent.Position - camPos
-                            if d.X*d.X + d.Y*d.Y + d.Z*d.Z > 4900 then
-                                v.Volume = 0
-                            end
+                            if d.X*d.X + d.Y*d.Y + d.Z*d.Z > 4900 then v.Volume = 0 end
                         end
                     end
                 end
@@ -285,7 +370,6 @@ local function startEngineOptimizations()
         end
     end)
 
-    -- 3.8. Giới hạn Light active
     pcall(function()
         local count = 0
         for _, v in ipairs(Lighting:GetDescendants()) do
@@ -296,7 +380,6 @@ local function startEngineOptimizations()
         end
     end)
 
-    -- 3.9. Anti-AFK
     pcall(function()
         LocalPlayer.Idled:Connect(function()
             pcall(function()
@@ -316,7 +399,6 @@ local function startEngineOptimizations()
         end
     end)
 
-    -- 3.10. GC chạy chậm
     task.spawn(function()
         while true do
             task.wait(60)
@@ -326,162 +408,7 @@ local function startEngineOptimizations()
 end
 
 -- ============================================
--- 4. UI HELPERS (Mono + Glow)
--- ============================================
-local function mkCorner(parent, radius)
-    local c = Instance.new("UICorner")
-    c.CornerRadius = UDim.new(0, radius or 8)
-    c.Parent = parent
-    return c
-end
-
-local function mkStroke(parent, color, transparency, thickness)
-    local s = Instance.new("UIStroke")
-    s.Thickness = thickness or 0.5
-    s.Color = color or Color3.fromRGB(255, 255, 255)
-    s.Transparency = transparency or 0.6
-    s.Parent = parent
-    return s
-end
-
-local function mkDraggable(frame, handle)
-    local drag, startPos, startFrame
-    handle.InputBegan:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-            drag = true
-            startPos = UserInputService:GetMouseLocation()
-            startFrame = frame.Position
-        end
-    end)
-    UserInputService.InputChanged:Connect(function(input)
-        if not drag then return end
-        if input.UserInputType ~= Enum.UserInputType.MouseMovement and input.UserInputType ~= Enum.UserInputType.Touch then return end
-        local cur = UserInputService:GetMouseLocation()
-        local delta = cur - startPos
-        frame.Position = UDim2.new(startFrame.X.Scale, startFrame.X.Offset + delta.X, startFrame.Y.Scale, startFrame.Y.Offset + delta.Y)
-    end)
-    UserInputService.InputEnded:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-            drag = false
-        end
-    end)
-end
-
--- ============================================
--- 5. NOTIFICATION SYSTEM (2 loại thông báo)
--- ============================================
-local notifGui = Instance.new("ScreenGui")
-notifGui.Name = "LegacyNotif"
-notifGui.ResetOnSpawn = false
-notifGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-notifGui.DisplayOrder = 2147483647
-pcall(function() notifGui.Parent = uiParent end)
-
-local activeNotifs = {}
-local NOTIF_CONST = {
-    WIDTH = 300, HEIGHT = 80, PADDING = 12,
-    BG = Color3.fromRGB(10, 10, 10),
-    TEXT = Color3.fromRGB(255, 255, 255),
-    SUB = Color3.fromRGB(160, 160, 160),
-    SPEED = 0.35
-}
-
-local function updateNotifs()
-    for i, data in ipairs(activeNotifs) do
-        local targetY = -NOTIF_CONST.PADDING - ((i - 1) * (NOTIF_CONST.HEIGHT + NOTIF_CONST.PADDING))
-        TweenService:Create(data.Container, TweenInfo.new(NOTIF_CONST.SPEED, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-            Position = UDim2.new(1, -NOTIF_CONST.PADDING, 1, targetY)
-        }):Play()
-    end
-end
-
-local function showNotif(title, msg, duration)
-    duration = duration or 4
-    local container = Instance.new("Frame")
-    container.Size = UDim2.new(0, NOTIF_CONST.WIDTH, 0, NOTIF_CONST.HEIGHT)
-    container.Position = UDim2.new(1, 320, 1, -NOTIF_CONST.PADDING)
-    container.AnchorPoint = Vector2.new(1, 1)
-    container.BackgroundTransparency = 1
-    container.Parent = notifGui
-
-    local frame = Instance.new("Frame")
-    frame.Size = UDim2.new(1, 0, 1, 0)
-    frame.BackgroundColor3 = NOTIF_CONST.BG
-    frame.BorderSizePixel = 0
-    frame.Parent = container
-    mkCorner(frame, 8)
-    mkStroke(frame, Color3.fromRGB(255, 255, 255), 0.3, 0.8)
-
-    local accent = Instance.new("Frame")
-    accent.Size = UDim2.new(1, 0, 0, 2)
-    accent.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-    accent.BorderSizePixel = 0
-    accent.Parent = frame
-
-    local titleLabel = Instance.new("TextLabel")
-    titleLabel.Size = UDim2.new(1, -50, 0, 22)
-    titleLabel.Position = UDim2.new(0, 14, 0, 10)
-    titleLabel.BackgroundTransparency = 1
-    titleLabel.Text = title
-    titleLabel.TextColor3 = NOTIF_CONST.TEXT
-    titleLabel.Font = Enum.Font.GothamBold
-    titleLabel.TextSize = 14
-    titleLabel.TextXAlignment = Enum.TextXAlignment.Left
-    titleLabel.Parent = frame
-
-    local msgLabel = Instance.new("TextLabel")
-    msgLabel.Size = UDim2.new(1, -28, 0, 40)
-    msgLabel.Position = UDim2.new(0, 14, 0, 34)
-    msgLabel.BackgroundTransparency = 1
-    msgLabel.Text = msg
-    msgLabel.TextColor3 = NOTIF_CONST.SUB
-    msgLabel.Font = Enum.Font.Gotham
-    msgLabel.TextSize = 12
-    msgLabel.TextWrapped = true
-    msgLabel.TextXAlignment = Enum.TextXAlignment.Left
-    msgLabel.TextYAlignment = Enum.TextYAlignment.Top
-    msgLabel.Parent = frame
-
-    local closeBtn = Instance.new("TextButton")
-    closeBtn.Size = UDim2.new(0, 22, 0, 22)
-    closeBtn.Position = UDim2.new(1, -8, 0, 8)
-    closeBtn.AnchorPoint = Vector2.new(1, 0)
-    closeBtn.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
-    closeBtn.Text = "X"
-    closeBtn.TextColor3 = Color3.fromRGB(150, 150, 150)
-    closeBtn.Font = Enum.Font.GothamBold
-    closeBtn.TextSize = 11
-    closeBtn.AutoButtonColor = false
-    closeBtn.Parent = frame
-    mkCorner(closeBtn, 5)
-
-    local notifData = { Container = container }
-    table.insert(activeNotifs, 1, notifData)
-    updateNotifs()
-
-    local closed = false
-    local function closeNotif()
-        if closed then return end
-        closed = true
-        local idx = table.find(activeNotifs, notifData)
-        if idx then
-            table.remove(activeNotifs, idx)
-            updateNotifs()
-        end
-        local tweenOut = TweenService:Create(container, TweenInfo.new(NOTIF_CONST.SPEED, Enum.EasingStyle.Sine, Enum.EasingDirection.In), {
-            Position = UDim2.new(1, 320, container.Position.Y.Scale, container.Position.Y.Offset)
-        })
-        tweenOut:Play()
-        tweenOut.Completed:Wait()
-        container:Destroy()
-    end
-
-    closeBtn.MouseButton1Click:Connect(closeNotif)
-    task.delay(duration, closeNotif)
-end
-
--- ============================================
--- 6. LOADER UI
+-- 7. LOADER UI (Có hiệu ứng load chữ)
 -- ============================================
 local mainGui = Instance.new("ScreenGui")
 mainGui.Name = "LegacyOptimizerUI"
@@ -501,12 +428,11 @@ loader.Parent = mainGui
 local loadCard = Instance.new("Frame")
 loadCard.Size = UDim2.new(0, 280, 0, 70)
 loadCard.Position = UDim2.new(0.5, -140, 0.5, -35)
-loadCard.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
-loadCard.BackgroundTransparency = 0.1
+loadCard.BackgroundColor3 = Color3.fromRGB(10, 10, 10)
 loadCard.BorderSizePixel = 0
 loadCard.Parent = loader
-mkCorner(loadCard, 10)
-mkStroke(loadCard, Color3.fromRGB(255, 255, 255), 0.4, 0.8)
+mkCorner(loadCard, 8)
+mkStroke(loadCard, Color3.fromRGB(255, 255, 255), 0.5, 1)
 
 local loadTitle = Instance.new("TextLabel")
 loadTitle.Size = UDim2.new(1, -20, 0, 22)
@@ -522,7 +448,7 @@ local loadSub = Instance.new("TextLabel")
 loadSub.Size = UDim2.new(1, -20, 0, 14)
 loadSub.Position = UDim2.new(0, 10, 0, 34)
 loadSub.BackgroundTransparency = 1
-loadSub.Text = "by @realz29001 on tiktok"
+loadSub.Text = "Initializing assets..."
 loadSub.TextColor3 = Color3.fromRGB(140, 140, 140)
 loadSub.Font = Enum.Font.Gotham
 loadSub.TextSize = 10
@@ -544,19 +470,33 @@ barFill.BorderSizePixel = 0
 barFill.Parent = barBg
 mkCorner(barFill, 2)
 
+-- Hiệu ứng chữ Load Asset
+task.spawn(function()
+    local states = {
+        "Initializing assets...",
+        "Fetching FFlags...",
+        "Injecting engine patches...",
+        "Optimizing memory...",
+        "Finalizing..."
+    }
+    for _, text in ipairs(states) do
+        loadSub.Text = text
+        task.wait(0.4)
+    end
+end)
+
 -- ============================================
--- 7. MAIN MENU
+-- 8. MAIN MENU
 -- ============================================
 local menu = Instance.new("Frame")
 menu.Size = UDim2.new(0, 280, 0, 150)
 menu.Position = UDim2.new(0.5, -140, 0.5, -75)
-menu.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
-menu.BackgroundTransparency = 0.05
+menu.BackgroundColor3 = Color3.fromRGB(10, 10, 10)
 menu.BorderSizePixel = 0
 menu.Visible = false
 menu.Parent = mainGui
-mkCorner(menu, 10)
-mkStroke(menu, Color3.fromRGB(255, 255, 255), 0.3, 0.8)
+mkCorner(menu, 8)
+mkStroke(menu, Color3.fromRGB(255, 255, 255), 0.4, 1)
 
 local menuTitle = Instance.new("TextLabel")
 menuTitle.Size = UDim2.new(1, -60, 0, 22)
@@ -678,7 +618,7 @@ local function createToggle(yPos, labelText, defaultState, callback)
 end
 
 -- ============================================
--- 8. FPS COUNTER
+-- 9. FPS COUNTER (Nhỏ & Gọn, Viền mỏng)
 -- ============================================
 local fpsGui = Instance.new("ScreenGui")
 fpsGui.Name = "LegacyFPS"
@@ -689,88 +629,88 @@ fpsGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 fpsGui.Parent = uiParent
 
 local fpsCounter = Instance.new("Frame")
-fpsCounter.Size = UDim2.new(0, 180, 0, 40)
-fpsCounter.Position = UDim2.new(0.5, -90, 0, 20)
+fpsCounter.Size = UDim2.new(0, 130, 0, 30)
+fpsCounter.Position = UDim2.new(0.5, -65, 0, 15)
 fpsCounter.BackgroundColor3 = Color3.fromRGB(10, 10, 10)
 fpsCounter.BackgroundTransparency = 0.05
 fpsCounter.BorderSizePixel = 0
 fpsCounter.Parent = fpsGui
-mkCorner(fpsCounter, 20)
-mkStroke(fpsCounter, Color3.fromRGB(255, 255, 255), 0.5, 0.8)
+mkCorner(fpsCounter, 6)
+mkStroke(fpsCounter, Color3.fromRGB(255, 255, 255), 0.6, 0.8)
 
 local clockIcon = Instance.new("Frame")
-clockIcon.Size = UDim2.new(0, 16, 0, 16)
-clockIcon.Position = UDim2.new(0, 12, 0.5, -8)
+clockIcon.Size = UDim2.new(0, 12, 0, 12)
+clockIcon.Position = UDim2.new(0, 8, 0.5, -6)
 clockIcon.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 clockIcon.BorderSizePixel = 0
 clockIcon.Parent = fpsCounter
 mkCorner(clockIcon, 999)
 local clockInner = Instance.new("Frame")
-clockInner.Size = UDim2.new(0, 10, 0, 10)
-clockInner.Position = UDim2.new(0.5, -5, 0.5, -5)
+clockInner.Size = UDim2.new(0, 8, 0, 8)
+clockInner.Position = UDim2.new(0.5, -4, 0.5, -4)
 clockInner.BackgroundColor3 = Color3.fromRGB(10, 10, 10)
 clockInner.BorderSizePixel = 0
 clockInner.Parent = clockIcon
 mkCorner(clockInner, 999)
 
 local fpsText = Instance.new("TextLabel")
-fpsText.Size = UDim2.new(0, 45, 1, 0)
-fpsText.Position = UDim2.new(0, 32, 0, 0)
+fpsText.Size = UDim2.new(0, 30, 1, 0)
+fpsText.Position = UDim2.new(0, 24, 0, 0)
 fpsText.BackgroundTransparency = 1
 fpsText.Text = "60"
 fpsText.TextColor3 = Color3.fromRGB(255, 255, 255)
 fpsText.Font = Enum.Font.GothamBlack
-fpsText.TextSize = 18
+fpsText.TextSize = 12
 fpsText.TextXAlignment = Enum.TextXAlignment.Left
 fpsText.Parent = fpsCounter
 
 local fpsLbl = Instance.new("TextLabel")
-fpsLbl.Size = UDim2.new(0, 30, 1, 0)
-fpsLbl.Position = UDim2.new(0, 78, 0, 0)
+fpsLbl.Size = UDim2.new(0, 20, 1, 0)
+fpsLbl.Position = UDim2.new(0, 56, 0, 0)
 fpsLbl.BackgroundTransparency = 1
 fpsLbl.Text = "FPS"
 fpsLbl.TextColor3 = Color3.fromRGB(150, 150, 150)
 fpsLbl.Font = Enum.Font.GothamBold
-fpsLbl.TextSize = 10
+fpsLbl.TextSize = 8
 fpsLbl.TextXAlignment = Enum.TextXAlignment.Left
 fpsLbl.Parent = fpsCounter
 
 local sep = Instance.new("Frame")
-sep.Size = UDim2.new(0, 1, 0, 16)
-sep.Position = UDim2.new(0, 110, 0.5, -8)
+sep.Size = UDim2.new(0, 1, 0, 12)
+sep.Position = UDim2.new(0, 78, 0.5, -6)
 sep.BackgroundColor3 = Color3.fromRGB(80, 80, 80)
 sep.BorderSizePixel = 0
 sep.Parent = fpsCounter
 
 local wifiIcon = Instance.new("TextLabel")
-wifiIcon.Size = UDim2.new(0, 16, 1, 0)
-wifiIcon.Position = UDim2.new(0, 118, 0, 0)
+wifiIcon.Size = UDim2.new(0, 12, 1, 0)
+wifiIcon.Position = UDim2.new(0, 84, 0, 0)
 wifiIcon.BackgroundTransparency = 1
 wifiIcon.Text = "📶"
 wifiIcon.TextColor3 = Color3.fromRGB(255, 255, 255)
 wifiIcon.Font = Enum.Font.GothamBold
-wifiIcon.TextSize = 14
+wifiIcon.TextSize = 10
 wifiIcon.Parent = fpsCounter
 
 local pingText = Instance.new("TextLabel")
-pingText.Size = UDim2.new(0, 40, 1, 0)
-pingText.Position = UDim2.new(0, 138, 0, 0)
+pingText.Size = UDim2.new(0, 25, 1, 0)
+pingText.Position = UDim2.new(0, 98, 0, 0)
 pingText.BackgroundTransparency = 1
 pingText.Text = "50"
 pingText.TextColor3 = Color3.fromRGB(255, 255, 255)
 pingText.Font = Enum.Font.GothamBlack
-pingText.TextSize = 18
+pingText.TextSize = 12
 pingText.TextXAlignment = Enum.TextXAlignment.Left
 pingText.Parent = fpsCounter
 
 local pingLbl = Instance.new("TextLabel")
-pingLbl.Size = UDim2.new(0, 20, 1, 0)
-pingLbl.Position = UDim2.new(0, 172, 0, 0)
+pingLbl.Size = UDim2.new(0, 15, 1, 0)
+pingLbl.Position = UDim2.new(0, 120, 0, 0)
 pingLbl.BackgroundTransparency = 1
 pingLbl.Text = "MS"
 pingLbl.TextColor3 = Color3.fromRGB(150, 150, 150)
 pingLbl.Font = Enum.Font.GothamBold
-pingLbl.TextSize = 10
+pingLbl.TextSize = 8
 pingLbl.TextXAlignment = Enum.TextXAlignment.Left
 pingLbl.Parent = fpsCounter
 
@@ -793,21 +733,21 @@ task.spawn(function()
 end)
 
 -- ============================================
--- 9. MINIMIZE BUTTON (Chữ F)
+-- 10. MINIMIZE BUTTON
 -- ============================================
 local miniBtn = Instance.new("TextButton")
-miniBtn.Size = UDim2.new(0, 40, 0, 40)
-miniBtn.Position = UDim2.new(0.5, -20, 0.5, -20)
+miniBtn.Size = UDim2.new(0, 36, 0, 36)
+miniBtn.Position = UDim2.new(0.5, -18, 0.5, -18)
 miniBtn.BackgroundColor3 = Color3.fromRGB(10, 10, 10)
 miniBtn.Text = "F"
 miniBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 miniBtn.Font = Enum.Font.GothamBlack
-miniBtn.TextSize = 20
+miniBtn.TextSize = 18
 miniBtn.AutoButtonColor = false
 miniBtn.Visible = false
 miniBtn.Parent = mainGui
-mkCorner(miniBtn, 20)
-mkStroke(miniBtn, Color3.fromRGB(255, 255, 255), 0.3, 0.8)
+mkCorner(miniBtn, 6)
+mkStroke(miniBtn, Color3.fromRGB(255, 255, 255), 0.4, 0.8)
 
 mkDraggable(miniBtn, miniBtn)
 
@@ -817,7 +757,7 @@ miniBtn.MouseButton1Click:Connect(function()
 end)
 
 -- ============================================
--- 10. MENU LOGIC & TOGGLES
+-- 11. MENU LOGIC
 -- ============================================
 mkDraggable(menu, menuTitle)
 
@@ -827,15 +767,21 @@ local fpsVisible = true
 createToggle(48, "Apply FFlags", false, function(state)
     if state then
         if flagsApplied then
-            showNotif("FFlags Already Applied", "These fflags have already been applied.", 3.5)
+            showBadge("FFlags Already Applied", "These fflags have already been applied.", false)
         else
-            local count = applyAllFlags()
+            appliedCount = 0
+            for k, v in pairs(flagtables) do
+                pcall(function()
+                    setfflag(k, tostring(v))
+                    appliedCount = appliedCount + 1
+                end)
+            end
             flagsApplied = true
-            if count > 0 then
-                showNotif("FFlags Applied", "Applied " .. count .. " fflags successfully.", 3.5)
+            if appliedCount > 0 then
+                showBadge("FFlags Applied", "Applied " .. appliedCount .. " fflags successfully.", false)
                 startEngineOptimizations()
             else
-                showNotif("FFlags Error", "Executor does not support setfflag.", 3.5)
+                showBadge("FFlags Error", "Failed to apply flags.", true)
             end
         end
     else
@@ -860,11 +806,11 @@ closeBtn.MouseButton1Click:Connect(function()
 end)
 
 -- ============================================
--- 11. BOOT SEQUENCE
+-- 12. BOOT SEQUENCE
 -- ============================================
 task.spawn(function()
     local startTime = tick()
-    local duration = 1.8
+    local duration = 2.2
     while true do
         local progress = math.min((tick() - startTime) / duration, 1)
         barFill.Size = UDim2.new(progress, 0, 1, 0)
@@ -872,7 +818,7 @@ task.spawn(function()
         task.wait(0.02)
     end
     
-    task.wait(0.3)
+    task.wait(0.2)
     TweenService:Create(loader, TweenInfo.new(0.4), { BackgroundTransparency = 1 }):Play()
     TweenService:Create(loadCard, TweenInfo.new(0.4), { BackgroundTransparency = 1 }):Play()
     for _, v in ipairs(loadCard:GetDescendants()) do
