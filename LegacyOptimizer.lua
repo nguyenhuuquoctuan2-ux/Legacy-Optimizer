@@ -1,5 +1,5 @@
 -- ============================================
--- LEGACY OPTIMIZER v1.0 (ULTIMATE EDITION)
+-- LEGACY OPTIMIZER v1.0 (ULTIMATE FINAL)
 -- by @markx29001 on tiktok
 -- ============================================
 
@@ -61,7 +61,7 @@ local ORIGINAL_FOV = Camera.FieldOfView
 local FLAGS_APPLIED = false
 local FPS_GUI = nil
 local AUTO_RUN_ENABLED = false
-local FPS_MODE = "Default" -- "Default" hoặc "Island"
+local FPS_MODE = "Default"
 
 -- ============================================
 -- 3. FFLAGS DATABASE
@@ -197,7 +197,7 @@ local function mkDraggable(frame, handle)
 end
 
 -- ============================================
--- 5. NOTIFICATION SYSTEM (Trắng đen, có âm thanh TSB)
+-- 5. NOTIFICATION SYSTEM
 -- ============================================
 local notifGui = Instance.new("ScreenGui")
 notifGui.Name = "LegacyNotif"
@@ -206,7 +206,6 @@ notifGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 notifGui.DisplayOrder = 2147483647
 pcall(function() notifGui.Parent = uiParent end)
 
--- Âm thanh thông báo (TSB Style)
 local notifSound = Instance.new("Sound")
 notifSound.SoundId = "rbxassetid://6895079853"
 notifSound.Volume = 0.5
@@ -317,13 +316,19 @@ if not setfflag then
 end
 
 -- ============================================
--- 7. ENGINE OPTIMIZATION
+-- 7. ENGINE OPTIMIZATION (MAXIMUM LAG REDUCTION)
 -- ============================================
 local optimizeActive = false
 
 local function startEngineOptimizations()
     if optimizeActive then return end
     optimizeActive = true
+
+    -- Chuyển Lighting sang Voxel (Giảm lag cực mạnh)
+    pcall(function()
+        Lighting.Technology = Enum.Technology.Voxel
+        Lighting.GlobalShadows = false
+    end)
 
     pcall(function()
         settings().Rendering.QualityLevel = Enum.QualityLevel.Level01
@@ -570,13 +575,13 @@ end)
 -- 9. MAIN MENU
 -- ============================================
 local menu = Instance.new("Frame")
-menu.Size = UDim2.new(0, 300, 0, 400)
-menu.Position = UDim2.new(0.5, -150, 0.5, -200)
+menu.Size = UDim2.new(0, 300, 0, 380)
+menu.Position = UDim2.new(0.5, -150, 0.5, -190)
 menu.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
 menu.BorderSizePixel = 0
 menu.Visible = false
 menu.Parent = mainGui
-mkCorner(menu, 20)
+mkCorner(menu, 24)
 local menuStroke = mkStroke(menu, Color3.fromRGB(255, 255, 255), 0.85, 0.5)
 
 task.spawn(function()
@@ -587,22 +592,24 @@ task.spawn(function()
     end
 end)
 
+-- Kéo thả bằng toàn bộ nền UI (trừ các nút bên trên)
+local menuDragArea = Instance.new("TextButton")
+menuDragArea.Size = UDim2.new(1, 0, 1, 0)
+menuDragArea.BackgroundTransparency = 1
+menuDragArea.Text = ""
+menuDragArea.ZIndex = 1
+menuDragArea.Parent = menu
+mkDraggable(menu, menuDragArea)
+
+-- Title Bar (Đè lên drag area)
 local titleBar = Instance.new("Frame")
 titleBar.Size = UDim2.new(1, 0, 0, 40)
 titleBar.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
 titleBar.BackgroundTransparency = 1
 titleBar.BorderSizePixel = 0
 titleBar.Active = true
+titleBar.ZIndex = 10
 titleBar.Parent = menu
-
-local dragOverlay = Instance.new("TextButton")
-dragOverlay.Size = UDim2.new(1, 0, 1, 0)
-dragOverlay.BackgroundTransparency = 1
-dragOverlay.Text = ""
-dragOverlay.ZIndex = 10
-dragOverlay.Parent = titleBar
-
-mkDraggable(menu, dragOverlay)
 
 local menuTitle = Instance.new("TextLabel")
 menuTitle.Size = UDim2.new(1, -60, 0, 26)
@@ -614,7 +621,7 @@ menuTitle.Font = Enum.Font.GothamBold
 menuTitle.TextSize = 16
 menuTitle.TextXAlignment = Enum.TextXAlignment.Left
 menuTitle.Active = false
-menuTitle.ZIndex = 5
+menuTitle.ZIndex = 11
 menuTitle.Parent = titleBar
 
 local betaBadge = Instance.new("Frame")
@@ -623,7 +630,7 @@ betaBadge.Position = UDim2.new(0, 152, 0, 16)
 betaBadge.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 betaBadge.BorderSizePixel = 0
 betaBadge.Active = false
-betaBadge.ZIndex = 5
+betaBadge.ZIndex = 11
 betaBadge.Parent = titleBar
 mkCorner(betaBadge, 999)
 
@@ -635,7 +642,7 @@ betaLabel.TextColor3 = Color3.fromRGB(0, 0, 0)
 betaLabel.Font = Enum.Font.GothamBold
 betaLabel.TextSize = 9
 betaLabel.Active = false
-betaLabel.ZIndex = 5
+betaLabel.ZIndex = 12
 betaLabel.Parent = betaBadge
 
 local minBtn = Instance.new("TextButton")
@@ -664,11 +671,23 @@ closeBtn.ZIndex = 100
 closeBtn.Parent = titleBar
 mkCorner(closeBtn, 14)
 
+-- Đường kẻ trắng phân cách
+local separator = Instance.new("Frame")
+separator.Size = UDim2.new(1, -32, 0, 1)
+separator.Position = UDim2.new(0, 16, 0, 40)
+separator.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+separator.BackgroundTransparency = 0.8
+separator.BorderSizePixel = 0
+separator.ZIndex = 10
+separator.Parent = menu
+
+-- Tab Bar
 local tabBar = Instance.new("Frame")
 tabBar.Size = UDim2.new(1, -32, 0, 36)
-tabBar.Position = UDim2.new(0, 16, 0, 60)
+tabBar.Position = UDim2.new(0, 16, 0, 50)
 tabBar.BackgroundColor3 = Color3.fromRGB(30, 30, 35)
 tabBar.BorderSizePixel = 0
+tabBar.ZIndex = 10
 tabBar.Parent = menu
 mkCorner(tabBar, 12)
 
@@ -681,6 +700,7 @@ local function createTabBtn(text, xPos, xSize)
     b.BorderSizePixel = 0
     b.Text = ""
     b.AutoButtonColor = false
+    b.ZIndex = 11
     b.Parent = tabBar
     mkCorner(b, 10)
     local l = Instance.new("TextLabel")
@@ -691,6 +711,7 @@ local function createTabBtn(text, xPos, xSize)
     l.Font = Enum.Font.GothamBold
     l.TextSize = 11
     l.Active = false
+    l.ZIndex = 12
     l.Parent = b
     return b, l
 end
@@ -699,18 +720,23 @@ local fflagTab, fflagTabLbl = createTabBtn("FFlag", 0, 0.33)
 local miscTab, miscTabLbl = createTabBtn("Misc", 0.33, 0.34)
 local extraTab, extraTabLbl = createTabBtn("Extra", 0.67, 0.33)
 
+-- Content Area
 local contentArea = Instance.new("Frame")
-contentArea.Size = UDim2.new(1, -32, 1, -108)
-contentArea.Position = UDim2.new(0, 16, 0, 102)
+contentArea.Size = UDim2.new(1, -32, 1, -130)
+contentArea.Position = UDim2.new(0, 16, 0, 90)
 contentArea.BackgroundTransparency = 1
+contentArea.ZIndex = 10
 contentArea.Parent = menu
 
+-- Trang FFlag
 local fflagPage = Instance.new("Frame")
 fflagPage.Size = UDim2.new(1, 0, 1, 0)
 fflagPage.BackgroundTransparency = 1
 fflagPage.Visible = true
+fflagPage.ZIndex = 11
 fflagPage.Parent = contentArea
 
+-- Trang Misc
 local miscPage = Instance.new("ScrollingFrame")
 miscPage.Size = UDim2.new(1, 0, 1, 0)
 miscPage.BackgroundTransparency = 1
@@ -719,16 +745,31 @@ miscPage.ScrollBarThickness = 4
 miscPage.ScrollBarImageColor3 = Color3.fromRGB(255, 255, 255)
 miscPage.CanvasSize = UDim2.new(0, 0, 0, 350)
 miscPage.Visible = false
+miscPage.ZIndex = 11
 miscPage.Parent = contentArea
 
+-- Trang Extra
 local extraPage = Instance.new("Frame")
 extraPage.Size = UDim2.new(1, 0, 1, 0)
 extraPage.BackgroundTransparency = 1
 extraPage.Visible = false
+extraPage.ZIndex = 11
 extraPage.Parent = contentArea
 
+-- Credit dưới cùng
+local creditLabel = Instance.new("TextLabel")
+creditLabel.Size = UDim2.new(1, -32, 0, 20)
+creditLabel.Position = UDim2.new(0, 16, 1, -28)
+creditLabel.BackgroundTransparency = 1
+creditLabel.Text = "by @markx29001"
+creditLabel.TextColor3 = Color3.fromRGB(120, 120, 120)
+creditLabel.Font = Enum.Font.GothamMedium
+creditLabel.TextSize = 10
+creditLabel.ZIndex = 10
+creditLabel.Parent = menu
+
 -- ============================================
--- 10. TOGGLE FUNCTION
+-- 10. TOGGLE FUNCTION (Có Animation co giãn)
 -- ============================================
 local function createToggle(parent, yPos, labelText, defaultState, callback)
     local holder = Instance.new("Frame")
@@ -736,6 +777,7 @@ local function createToggle(parent, yPos, labelText, defaultState, callback)
     holder.Position = UDim2.new(0, 0, 0, yPos)
     holder.BackgroundColor3 = Color3.fromRGB(30, 30, 35)
     holder.BorderSizePixel = 0
+    holder.ZIndex = 12
     holder.Parent = parent
     mkCorner(holder, 12)
 
@@ -750,6 +792,7 @@ local function createToggle(parent, yPos, labelText, defaultState, callback)
     lbl.TextXAlignment = Enum.TextXAlignment.Left
     lbl.TextTruncate = Enum.TextTruncate.AtEnd
     lbl.Active = false
+    lbl.ZIndex = 13
     lbl.Parent = holder
 
     local tgBg = Instance.new("Frame")
@@ -757,6 +800,7 @@ local function createToggle(parent, yPos, labelText, defaultState, callback)
     tgBg.Position = UDim2.new(1, -56, 0.5, -13)
     tgBg.BackgroundColor3 = defaultState and Color3.fromRGB(48, 209, 88) or Color3.fromRGB(60, 60, 65)
     tgBg.BorderSizePixel = 0
+    tgBg.ZIndex = 13
     tgBg.Parent = holder
     mkCorner(tgBg, 999)
 
@@ -765,6 +809,7 @@ local function createToggle(parent, yPos, labelText, defaultState, callback)
     knob.Position = defaultState and UDim2.new(1, -24, 0.5, -11) or UDim2.new(0, 2, 0.5, -11)
     knob.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
     knob.BorderSizePixel = 0
+    knob.ZIndex = 14
     knob.Parent = tgBg
     mkCorner(knob, 999)
 
@@ -772,11 +817,22 @@ local function createToggle(parent, yPos, labelText, defaultState, callback)
     btn.Size = UDim2.new(1, 0, 1, 0)
     btn.BackgroundTransparency = 1
     btn.Text = ""
+    btn.ZIndex = 15
     btn.Parent = tgBg
 
     local state = defaultState
     btn.MouseButton1Click:Connect(function()
         state = not state
+        
+        -- Animation khi bấm
+        local scale = Instance.new("UIScale", knob)
+        scale.Scale = 1
+        TweenService:Create(scale, TweenInfo.new(0.1), { Scale = 1.2 }):Play()
+        task.delay(0.1, function()
+            TweenService:Create(scale, TweenInfo.new(0.1), { Scale = 1 }):Play()
+            task.delay(0.1, function() scale:Destroy() end)
+        end)
+
         TweenService:Create(tgBg, TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
             BackgroundColor3 = state and Color3.fromRGB(48, 209, 88) or Color3.fromRGB(60, 60, 65)
         }):Play()
@@ -833,6 +889,7 @@ fovFrame.Size = UDim2.new(1, -4, 0, 40)
 fovFrame.Position = UDim2.new(0, 0, 0, 46)
 fovFrame.BackgroundColor3 = Color3.fromRGB(30, 30, 35)
 fovFrame.BorderSizePixel = 0
+fovFrame.ZIndex = 12
 fovFrame.Parent = miscPage
 mkCorner(fovFrame, 12)
 
@@ -846,6 +903,7 @@ fovLbl.Font = Enum.Font.GothamMedium
 fovLbl.TextSize = 11
 fovLbl.TextXAlignment = Enum.TextXAlignment.Left
 fovLbl.Active = false
+fovLbl.ZIndex = 13
 fovLbl.Parent = fovFrame
 
 local fovInput = Instance.new("TextBox")
@@ -858,6 +916,7 @@ fovInput.TextColor3 = Color3.fromRGB(255, 255, 255)
 fovInput.Font = Enum.Font.GothamBold
 fovInput.TextSize = 11
 fovInput.ClearTextOnFocus = false
+fovInput.ZIndex = 13
 fovInput.Parent = fovFrame
 mkCorner(fovInput, 8)
 
@@ -879,6 +938,7 @@ iyBtn.BackgroundColor3 = Color3.fromRGB(30, 30, 35)
 iyBtn.BorderSizePixel = 0
 iyBtn.Text = ""
 iyBtn.AutoButtonColor = false
+iyBtn.ZIndex = 12
 iyBtn.Parent = miscPage
 mkCorner(iyBtn, 12)
 
@@ -892,6 +952,7 @@ iyLbl.Font = Enum.Font.GothamMedium
 iyLbl.TextSize = 11
 iyLbl.TextXAlignment = Enum.TextXAlignment.Left
 iyLbl.Active = false
+iyLbl.ZIndex = 13
 iyLbl.Parent = iyBtn
 
 local openIyBtn = Instance.new("TextButton")
@@ -904,6 +965,7 @@ openIyBtn.TextColor3 = Color3.fromRGB(0, 0, 0)
 openIyBtn.Font = Enum.Font.GothamBold
 openIyBtn.TextSize = 10
 openIyBtn.AutoButtonColor = false
+openIyBtn.ZIndex = 13
 openIyBtn.Parent = iyBtn
 mkCorner(openIyBtn, 8)
 
@@ -921,6 +983,7 @@ tiktokRow.Size = UDim2.new(1, -4, 0, 40)
 tiktokRow.Position = UDim2.new(0, 0, 0, 138)
 tiktokRow.BackgroundColor3 = Color3.fromRGB(30, 30, 35)
 tiktokRow.BorderSizePixel = 0
+tiktokRow.ZIndex = 12
 tiktokRow.Parent = miscPage
 mkCorner(tiktokRow, 12)
 
@@ -934,6 +997,7 @@ tiktokLbl.Font = Enum.Font.GothamMedium
 tiktokLbl.TextSize = 11
 tiktokLbl.TextXAlignment = Enum.TextXAlignment.Left
 tiktokLbl.Active = false
+tiktokLbl.ZIndex = 13
 tiktokLbl.Parent = tiktokRow
 
 local copyBtn = Instance.new("TextButton")
@@ -946,6 +1010,7 @@ copyBtn.TextColor3 = Color3.fromRGB(0, 0, 0)
 copyBtn.Font = Enum.Font.GothamBold
 copyBtn.TextSize = 10
 copyBtn.AutoButtonColor = false
+copyBtn.ZIndex = 13
 copyBtn.Parent = tiktokRow
 mkCorner(copyBtn, 8)
 
@@ -968,6 +1033,7 @@ rejoinBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 rejoinBtn.Font = Enum.Font.GothamMedium
 rejoinBtn.TextSize = 11
 rejoinBtn.AutoButtonColor = false
+rejoinBtn.ZIndex = 12
 rejoinBtn.Parent = miscPage
 mkCorner(rejoinBtn, 12)
 
@@ -1027,30 +1093,37 @@ createToggle(extraPage, 0, "Headless", false, function(state)
 end)
 
 -- ============================================
--- 14. CHUYỂN TAB
+-- 14. CHUYỂN TAB (Có Animation)
 -- ============================================
 local currentTab = "fflag"
 local function switchTab(tabName)
     if currentTab == tabName then return end
     currentTab = tabName
     
-    fflagPage.Visible = (tabName == "fflag")
-    miscPage.Visible = (tabName == "misc")
-    extraPage.Visible = (tabName == "extra")
+    -- Ẩn/hiện page với animation
+    local pages = { fflag = fflagPage, misc = miscPage, extra = extraPage }
+    for name, page in pairs(pages) do
+        if name == tabName then
+            page.Visible = true
+            page.Position = UDim2.new(0, 10, 0, 0)
+            TweenService:Create(page, TweenInfo.new(0.2, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+                Position = UDim2.new(0, 0, 0, 0)
+            }):Play()
+        else
+            page.Visible = false
+        end
+    end
+
+    local tabs = { fflag = fflagTab, misc = miscTab, extra = extraTab }
+    local labels = { fflag = fflagTabLbl, misc = miscTabLbl, extra = extraTabLbl }
     
-    TweenService:Create(fflagTab, TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
-        BackgroundTransparency = (tabName == "fflag") and 0 or 1
-    }):Play()
-    TweenService:Create(miscTab, TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
-        BackgroundTransparency = (tabName == "misc") and 0 or 1
-    }):Play()
-    TweenService:Create(extraTab, TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
-        BackgroundTransparency = (tabName == "extra") and 0 or 1
-    }):Play()
-    
-    fflagTabLbl.TextColor3 = (tabName == "fflag") and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(160, 160, 170)
-    miscTabLbl.TextColor3 = (tabName == "misc") and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(160, 160, 170)
-    extraTabLbl.TextColor3 = (tabName == "extra") and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(160, 160, 170)
+    for name, tab in pairs(tabs) do
+        local active = (name == tabName)
+        TweenService:Create(tab, TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+            BackgroundTransparency = active and 0 or 1
+        }):Play()
+        labels[name].TextColor3 = active and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(160, 160, 170)
+    end
 end
 
 fflagTab.MouseButton1Click:Connect(function() switchTab("fflag") end)
@@ -1069,7 +1142,6 @@ fpsGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 fpsGui.Parent = uiParent
 FPS_GUI = fpsGui
 
--- Container chung
 local fpsContainer = Instance.new("Frame")
 fpsContainer.Size = UDim2.new(0, 140, 0, 34)
 fpsContainer.Position = UDim2.new(0.5, -70, 0, 15)
@@ -1077,7 +1149,7 @@ fpsContainer.BackgroundTransparency = 1
 fpsContainer.Parent = fpsGui
 mkDraggable(fpsContainer, fpsContainer)
 
--- 15.1 Giao diện Mặc định (Default)
+-- Default Mode
 local defaultFrame = Instance.new("Frame")
 defaultFrame.Size = UDim2.new(1, 0, 1, 0)
 defaultFrame.BackgroundColor3 = Color3.fromRGB(22, 22, 26)
@@ -1135,7 +1207,7 @@ pingText.TextXAlignment = Enum.TextXAlignment.Left
 pingText.Active = false
 pingText.Parent = defaultFrame
 
--- 15.2 Giao diện Dynamic Island
+-- Dynamic Island Mode
 local islandFrame = Instance.new("Frame")
 islandFrame.Size = UDim2.new(1, 0, 1, 0)
 islandFrame.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
@@ -1165,38 +1237,76 @@ islandText.TextXAlignment = Enum.TextXAlignment.Center
 islandText.Active = false
 islandText.Parent = islandFrame
 
--- 15.3 Nút chuyển đổi UI (Góc phải của Counter)
+-- Nút chuyển đổi (Vẽ bằng Frame, tránh lỗi font)
 local toggleModeBtn = Instance.new("TextButton")
-toggleModeBtn.Size = UDim2.new(0, 20, 0, 20)
-toggleModeBtn.Position = UDim2.new(1, -22, 0.5, -10)
+toggleModeBtn.Size = UDim2.new(0, 22, 0, 22)
+toggleModeBtn.Position = UDim2.new(1, -24, 0.5, -11)
 toggleModeBtn.BackgroundColor3 = Color3.fromRGB(40, 40, 45)
 toggleModeBtn.BackgroundTransparency = 0.5
-toggleModeBtn.Text = "↺"
-toggleModeBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-toggleModeBtn.Font = Enum.Font.GothamBold
-toggleModeBtn.TextSize = 12
+toggleModeBtn.Text = ""
 toggleModeBtn.AutoButtonColor = false
 toggleModeBtn.ZIndex = 10
 toggleModeBtn.Parent = fpsContainer
 mkCorner(toggleModeBtn, 6)
+
+-- Mũi tên lên (Tam giác)
+local arrowUp1 = Instance.new("Frame")
+arrowUp1.Size = UDim2.new(0, 4, 0, 4)
+arrowUp1.Position = UDim2.new(0.5, -4, 0.5, -5)
+arrowUp1.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+arrowUp1.BorderSizePixel = 0
+arrowUp1.Rotation = 45
+arrowUp1.ZIndex = 11
+arrowUp1.Parent = toggleModeBtn
+
+local arrowUp2 = Instance.new("Frame")
+arrowUp2.Size = UDim2.new(0, 4, 0, 4)
+arrowUp2.Position = UDim2.new(0.5, 0, 0.5, -5)
+arrowUp2.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+arrowUp2.BorderSizePixel = 0
+arrowUp2.Rotation = 45
+arrowUp2.ZIndex = 11
+arrowUp2.Parent = toggleModeBtn
+
+-- Mũi tên xuống (Tam giác)
+local arrowDown1 = Instance.new("Frame")
+arrowDown1.Size = UDim2.new(0, 4, 0, 4)
+arrowDown1.Position = UDim2.new(0.5, -4, 0.5, 1)
+arrowDown1.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+arrowDown1.BorderSizePixel = 0
+arrowDown1.Rotation = 45
+arrowDown1.ZIndex = 11
+arrowDown1.Parent = toggleModeBtn
+
+local arrowDown2 = Instance.new("Frame")
+arrowDown2.Size = UDim2.new(0, 4, 0, 4)
+arrowDown2.Position = UDim2.new(0.5, 0, 0.5, 1)
+arrowDown2.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+arrowDown2.BorderSizePixel = 0
+arrowDown2.Rotation = 45
+arrowDown2.ZIndex = 11
+arrowDown2.Parent = toggleModeBtn
 
 toggleModeBtn.MouseButton1Click:Connect(function()
     if FPS_MODE == "Default" then
         FPS_MODE = "Island"
         defaultFrame.Visible = false
         islandFrame.Visible = true
-        fpsContainer.Size = UDim2.new(0, 120, 0, 30)
-        fpsContainer.Position = UDim2.new(0.5, -60, 0, 15)
+        TweenService:Create(fpsContainer, TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+            Size = UDim2.new(0, 120, 0, 30),
+            Position = UDim2.new(0.5, -60, 0, 15)
+        }):Play()
     else
         FPS_MODE = "Default"
         islandFrame.Visible = false
         defaultFrame.Visible = true
-        fpsContainer.Size = UDim2.new(0, 140, 0, 34)
-        fpsContainer.Position = UDim2.new(0.5, -70, 0, 15)
+        TweenService:Create(fpsContainer, TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+            Size = UDim2.new(0, 140, 0, 34),
+            Position = UDim2.new(0.5, -70, 0, 15)
+        }):Play()
     end
 end)
 
--- 15.4 Vòng lặp cập nhật FPS/Ping
 local frameCount = 0
 RunService.RenderStepped:Connect(function() frameCount = frameCount + 1 end)
 
@@ -1279,8 +1389,8 @@ task.spawn(function()
     loader:Destroy()
     menu.Visible = true
     TweenService:Create(menu, TweenInfo.new(0.4, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
-        Size = UDim2.new(0, 300, 0, 400),
-        Position = UDim2.new(0.5, -150, 0.5, -200)
+        Size = UDim2.new(0, 300, 0, 380),
+        Position = UDim2.new(0.5, -150, 0.5, -190)
     }):Play()
     switchTab("fflag")
 end)
